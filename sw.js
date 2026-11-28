@@ -7,6 +7,7 @@
  */
 'use strict';
 
+/* CHANGED: v156 -> v157 — named one-off customer identity, conversion and migration workflows; existing shell assets changed, so the offline cache must refresh. No new shell paths. */
 /* CHANGED: v56 -> v57 (More bottom sheet converted to a dedicated full-page
    SPA route #/more. New view js/views/more.js added to the precache list;
    old More sheet code and CSS left in place for rollback. No other shell
@@ -83,7 +84,7 @@
 /* CHANGED: v111 -> v112 — UI typography, shared segmented filters, theme-aware form colors and validation states. Removed the obsolete bundled font asset from the offline precache. */
 /* Previous v110 -> v111 — 00-chrome.css and 10-disclosure.css were missing from PRECACHE_URLS (first load / offline showed unstyled header and disclosure surfaces until the network fetch finished). Both added; cache bumped so devices re-fetch the updated CSS instead of serving the stale cached copy. */
 /* CHANGED: v98 -> v99 (Soft iOS look: CSS-only visual refresh — tokens in visual-grammar.css and a new layer at the end of visual-grammar-pages.css. No asset list, route or business logic changed.) */
-const CACHE_NAME = 'baqeri-shell-v159';
+const CACHE_NAME = 'baqeri-shell-v157';
 
 /* CHANGED: v117 -> v118 — Restored unified section-heading styling from the blue patch on top of the product purchase-history baseline. No prospect-evaluation UX, segment, data, schema or business-logic changes. */
 
