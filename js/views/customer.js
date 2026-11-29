@@ -855,7 +855,7 @@
     let customerRelationColor = null;
     let _storyTextRaw = '';
     if (isOneOffCustomer(c)) {
-      // مشتری یک‌بار‌مصرف: امتیاز/ریسک/داستان رفتاری معنا ندارد (چند نفر زیر یک حساب)
+      // مشتری بالقوه: امتیاز/ریسک/داستان رفتاری معنا ندارد (چند نفر زیر یک حساب)
     } else {
       let priority = null, action = null;
       try { if (typeof calculateCustomerPriority === 'function') priority = calculateCustomerPriority(c.id, { ctx: ctx }); } catch (eP) { priority = null; }

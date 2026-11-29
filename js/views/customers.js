@@ -112,7 +112,7 @@
     if (inp.behindPattern) return { label: 'عقب‌افتاده', tone: 'warning' };
     if (inp.status === 'inactive') return { label: 'سرد شده', tone: 'muted' };
     if (inp.relation === 'insufficient' || inp.status === 'new') return { label: 'سابقه ناکافی', tone: 'muted' };
-    if (inp.relation === 'not_applicable') return { label: 'مشتری یک‌بار‌مصرف', tone: 'muted' };
+    if (inp.relation === 'not_applicable') return { label: 'بالقوه', tone: 'muted' };
     return null;
   }
 
@@ -203,7 +203,7 @@
 
     // Presentation only: result count under the filters (reads the already-computed rows).
     const countEl = document.getElementById('customer-count');
-    if (countEl) countEl.innerHTML = rows.length ? '<span class="lp-count">' + enToFaDigits(String(rows.length)) + (oneOffMode ? ' حساب یک‌بارمصرف' : ' مشتری') + '</span>' : '';
+    if (countEl) countEl.innerHTML = rows.length ? '<span class="lp-count">' + enToFaDigits(String(rows.length)) + (oneOffMode ? ' مشتری بالقوه' : ' مشتری') + '</span>' : '';
 
     var migrationHtml = oneOffMode && global.NamedOneOffMigrationUI
       ? global.NamedOneOffMigrationUI.renderForSearch(custQuery)
@@ -211,7 +211,7 @@
     if (!rows.length) {
       listEl.innerHTML =
         '<div class="empty">' +
-        (oneOffMode ? (q ? 'برای این نام حساب یک‌بارمصرفی پیدا نشد.' : 'برای مشاهده سوابق، نام شخص را جست‌وجو کنید.') : ((data.customers || []).length
+        (oneOffMode ? (q ? 'برای این نام مشتری بالقوه‌ای پیدا نشد.' : 'برای مشاهده سوابق مشتریان بالقوه، نام شخص را جست‌وجو کنید.') : ((data.customers || []).length
           ? 'موردی با این فیلتر پیدا نشد'
           : 'هنوز مشتری ثبت نشده است. با دکمه + مشتری جدید اضافه کنید.')) +
         '</div>' + migrationHtml;
@@ -247,9 +247,12 @@
           behindPattern: behavior.behindPattern === true,
           status: status
         });
-        const badgeHtml = !oneOffMode && badge
-          ? '<span class="customer-row-status badge tone-' + badge.tone + '">' + esc(badge.label) + '</span>'
-          : '';
+        const isPotentialCustomer = typeof isNamedOneOffCustomer === 'function' && isNamedOneOffCustomer(c);
+        const badgeHtml = isPotentialCustomer
+          ? '<span class="customer-row-status badge tone-potential">بالقوه</span>'
+          : (!oneOffMode && badge
+            ? '<span class="customer-row-status badge tone-' + badge.tone + '">' + esc(badge.label) + '</span>'
+            : '');
 
         const days = (typeof customerStats === 'function')
         ? (function(){ try { return customerStats(c.id, custCtx).daysSinceLast; } catch(e){ return Infinity; } })()
@@ -326,9 +329,9 @@
       return '<button type="button" class="chip ' + (custFilter === id ? 'active' : '') + '" data-filter="' + id + '">' + label + '</button>';
     };
     root.innerHTML =
-      '<div class="lp-search-row"><div class="field lp-search"><input id="customer-search" placeholder="' + (custFilter === 'oneoff' ? 'جستجوی نام شخص یک‌بارمصرف…' : 'جستجوی نام، آدرس، تلفن، منطقه و…') + '" value="' + esc(custQuery) + '" autocomplete="off"></div>' +
+      '<div class="lp-search-row"><div class="field lp-search"><input id="customer-search" placeholder="' + (custFilter === 'oneoff' ? 'جستجوی نام مشتری بالقوه…' : 'جستجوی نام، آدرس، تلفن، منطقه و…') + '" value="' + esc(custQuery) + '" autocomplete="off"></div>' +
       '<button type="button" class="lp-filter-btn" id="customer-filter" aria-label="فیلتر منطقه"></button></div>' +
-      '<div class="chip-row segmented-control" id="customer-chips">' + chip('all','همه') + chip('debt','بدهکار') + chip('settled','تسویه') + chip('credit','بستانکار') + chip('oneoff','یک‌بارمصرف') + '</div>' +
+      '<div class="chip-row segmented-control" id="customer-chips">' + chip('all','همه') + chip('debt','بدهکار') + chip('settled','تسویه') + chip('credit','بستانکار') + chip('oneoff','مشتری بالقوه') + '</div>' +
       '<div class="lp-summary-row">' +
       '<div id="customer-count" class="lp-summary"></div>' +
       '<div class="lp-sort"' + (custFilter === 'oneoff' ? ' style="display:none"' : '') + '><label for="customer-sort">مرتب‌سازی</label>' +
@@ -351,7 +354,7 @@
         custFilter = btn.getAttribute('data-filter');
         document.querySelectorAll('#customer-chips [data-filter]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-filter') === custFilter); });
         const search = document.getElementById('customer-search');
-        if (search) search.placeholder = custFilter === 'oneoff' ? 'جستجوی نام شخص یک‌بارمصرف…' : 'جستجوی نام، آدرس، تلفن، منطقه و…';
+        if (search) search.placeholder = custFilter === 'oneoff' ? 'جستجوی نام مشتری بالقوه…' : 'جستجوی نام، آدرس، تلفن، منطقه و…';
         const filter = document.getElementById('customer-filter');
         if (filter) filter.style.display = custFilter === 'oneoff' ? 'none' : '';
         const sort = document.querySelector('#customer-sort');

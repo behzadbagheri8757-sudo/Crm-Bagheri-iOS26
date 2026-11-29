@@ -822,10 +822,10 @@
         var allocated=(g.unlinkedPayments||0)+(g.unlinkedChecks||0);
         var allocatedHint=allocated ? '<span>'+faDigits(g.unlinkedPayments||0)+' پرداخت و '+faDigits(g.unlinkedChecks||0)+' چک بدون invoiceId با تخصیص مشخص</span>' : '';
         var options='<option value="">انتخاب حساب مقصد…</option>'+(g.existingCustomers||[]).map(function(c){return '<option value="existing:'+esc(c.id)+'">حساب موجود: '+esc(c.name)+' · مانده '+toman(c.balance)+' ت'+(c.phone?' · '+esc(c.phone):'')+'</option>';}).join('')+'<option value="new">ساخت حساب مستقل جدید</option>';
-        var state=g.blockedReason ? '<p class="named-oneoff-migration-warning">'+esc(g.blockedReason)+'</p>' : '<div class="named-oneoff-migration-target"><select data-oneoff-target="'+esc(g.key)+'">'+options+'</select><button type="button" data-oneoff-migrate="'+esc(g.key)+'">تأیید هویت و انتقال سوابق این نام</button></div>';
+        var state=g.blockedReason ? '<p class="named-oneoff-migration-warning">'+esc(g.blockedReason)+'</p>' : '<div class="named-oneoff-migration-target"><select data-oneoff-target="'+esc(g.key)+'">'+options+'</select><button type="button" class="named-oneoff-migrate-btn" data-oneoff-migrate="'+esc(g.key)+'">تأیید و انتقال</button></div>';
         return '<article class="named-oneoff-migration-row"><div><strong>'+esc(g.name)+'</strong><span>'+faDigits(g.invoices.length)+' فاکتور · '+faDigits(g.linkedPayments)+' پرداخت متصل · '+faDigits(g.linkedChecks)+' چک متصل</span>'+allocatedHint+reviewHint+'</div>'+state+'</article>';
       }).join('');
-      return '<section class="dashboard-block named-oneoff-migration"><div class="dashboard-block-head"><div class="dash-section-label"><span>سوابق قدیمی منطبق با جست‌وجو</span></div></div><div class="named-oneoff-migration-list">'+cards+'</div></section>';
+      return '<section class="dashboard-block named-oneoff-migration"><div class="dashboard-block-head"><div class="named-oneoff-migration-heading"><span class="named-oneoff-migration-tab">سوابق قدیمی</span><span class="named-oneoff-migration-caption">منطبق با نام جست‌وجوشده</span></div></div><div class="named-oneoff-migration-list">'+cards+'</div></section>';
     },
     bind: bindNamedOneOffDashboard
   };
