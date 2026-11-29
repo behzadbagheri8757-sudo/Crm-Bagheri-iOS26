@@ -85,7 +85,8 @@
 /* Previous v110 -> v111 — 00-chrome.css and 10-disclosure.css were missing from PRECACHE_URLS (first load / offline showed unstyled header and disclosure surfaces until the network fetch finished). Both added; cache bumped so devices re-fetch the updated CSS instead of serving the stale cached copy. */
 /* CHANGED: v98 -> v99 (Soft iOS look: CSS-only visual refresh — tokens in visual-grammar.css and a new layer at the end of visual-grammar-pages.css. No asset list, route or business logic changed.) */
 /* CHANGED: v157 -> v158 — Hide named one-off identities below the four-valid-invoice threshold across dashboard surfaces; move legacy migration lookup into the searched one-off customer section. */
-const CACHE_NAME = 'baqeri-shell-v159';
+/* CHANGED: v159 -> v160 — Named One-Off UI/UX: potential-customer wording/badge, buyer input touch target and live identity feedback, styled legacy-history action. */
+const CACHE_NAME = 'baqeri-shell-v160';
 
 /* CHANGED: v117 -> v118 — Restored unified section-heading styling from the blue patch on top of the product purchase-history baseline. No prospect-evaluation UX, segment, data, schema or business-logic changes. */
 
