@@ -2996,7 +2996,7 @@ function openInvoiceForm(cid, editInv, opts){
   let invoiceDateStr = editInv ? editInv.date : todayISO();
   let invoiceDueEnabled = !!(editInv && editInv.dueDate);
   let invoiceDueStr = (editInv && editInv.dueDate) ? String(editInv.dueDate).slice(0,10) : invoiceDateStr;
-  // نام خریدار: فقط برای مشتری یک‌بار‌مصرف («متفرقه») تا بدهی/فروش آدم‌های مختلف زیر یک حساب قاطی نشود.
+  // نام خریدار: فقط برای حساب عمومی متفرقه تا بدهی/فروش آدم‌های مختلف زیر یک حساب قاطی نشود.
   const invoiceOneOff = isAggregateOneOffCustomer(data.customers.find(x=>x.id===cid));
   let invoiceBuyerName = (editInv && editInv.buyerName) ? String(editInv.buyerName) : '';
   let buyerIdentityChoice = '';
@@ -3176,23 +3176,35 @@ function openInvoiceForm(cid, editInv, opts){
     const select=document.getElementById('f-buyer-identity');
     const previousChoice=buyerIdentityChoice;
     buyerIdentityMatches=normalized ? namedOneOffMatches(invoiceBuyerName) : [];
+    const feedback=document.getElementById('f-buyer-feedback');
     if(!normalized){
       buyerIdentityChoice=''; prevBalance=buyerBalanceWithoutEditedInvoice(cid);
       if(wrap) wrap.hidden=true;
-    }else if(!buyerIdentityMatches.length){
-      buyerIdentityChoice='new'; prevBalance=0;
-      if(wrap) wrap.hidden=true;
+      if(feedback) feedback.textContent='با وارد کردن نام، حساب مستقل خریدار پیشنهاد می‌شود.';
     }else{
       const previousId=previousChoice.indexOf('existing:')===0 ? previousChoice.slice(9) : '';
-      buyerIdentityChoice=(previousChoice==='new' || buyerIdentityMatches.some(c=>c.id===previousId)) ? previousChoice : '';
+      buyerIdentityChoice=buyerIdentityMatches.length
+        ? ((previousChoice==='new' || buyerIdentityMatches.some(c=>c.id===previousId)) ? previousChoice : '')
+        : 'new';
       if(wrap) wrap.hidden=false;
       if(select){
-        select.innerHTML='<option value="">انتخاب کنید…</option>'+buyerIdentityMatches.map(function(c,index){
+        const options=buyerIdentityMatches.map(function(c,index){
           const bal=customerTotals(c.id,invoiceCtx).balance;
           const hint=c.phone ? ' · '+c.phone : '';
           const value='existing:'+esc(c.id);
-          return '<option value="'+value+'" '+(buyerIdentityChoice===value?'selected':'')+'>حساب قبلی '+enToFaDigits(String(index+1))+' · مانده '+toman(bal)+' ت'+esc(hint)+'</option>';
-        }).join('')+'<option value="new" '+(buyerIdentityChoice==='new'?'selected':'')+'>ساخت حساب مستقل جدید</option>';
+          const title=buyerIdentityMatches.length===1 ? 'استفاده از حساب قبلی: ' : 'حساب قبلی '+enToFaDigits(String(index+1))+' · ';
+          return '<option value="'+value+'" '+(buyerIdentityChoice===value?'selected':'')+'>'+title+esc(c.name)+' · مانده '+toman(bal)+' ت'+esc(hint)+'</option>';
+        }).join('');
+        const createLabel='ساخت حساب جدید برای «'+esc(String(invoiceBuyerName).trim())+'»';
+        select.innerHTML=(buyerIdentityMatches.length ? '<option value="">انتخاب حساب مقصد…</option>' : '')+options+'<option value="new" '+(buyerIdentityChoice==='new'?'selected':'')+'>'+createLabel+'</option>';
+      }
+      if(feedback){
+        if(!buyerIdentityMatches.length) feedback.textContent='حسابی با این نام پیدا نشد؛ گزینهٔ ساخت حساب جدید آماده است.';
+        else if(buyerIdentityChoice==='new') feedback.textContent='حساب‌های هم‌نام پیدا شدند؛ انتخاب ساخت حساب مستقل جدید با شماست.';
+        else if(buyerIdentityChoice.indexOf('existing:')===0){
+          const selected=buyerIdentityMatches.find(c=>c.id===buyerIdentityChoice.slice(9));
+          feedback.textContent=selected ? 'حساب قبلی انتخاب‌شده: '+selected.name : 'حساب هم‌نام پیدا شد؛ مقصد را انتخاب کنید.';
+        }else feedback.textContent='حساب هم‌نام پیدا شد؛ حساب قبلی را انتخاب کنید یا حساب مستقل جدید بسازید.';
       }
       if(buyerIdentityChoice.indexOf('existing:')===0) prevBalance=buyerBalanceWithoutEditedInvoice(buyerIdentityChoice.slice(9));
       else prevBalance=0;
@@ -3207,6 +3219,14 @@ function openInvoiceForm(cid, editInv, opts){
       prevBalance=buyerBalanceWithoutEditedInvoice(targetId);
     }else if(buyerIdentityChoice==='new') prevBalance=0;
     else prevBalance=0;
+    const feedback=document.getElementById('f-buyer-feedback');
+    if(feedback){
+      if(buyerIdentityChoice==='new') feedback.textContent='حساب مستقل جدید پس از ثبت فاکتور ساخته می‌شود.';
+      else if(buyerIdentityChoice.indexOf('existing:')===0){
+        const selected=buyerIdentityMatches.find(c=>c.id===buyerIdentityChoice.slice(9));
+        feedback.textContent=selected ? 'این فاکتور به حساب قبلی «'+selected.name+'» متصل می‌شود.' : 'حساب قبلی انتخاب شد.';
+      }else feedback.textContent='حساب مقصد را انتخاب کنید.';
+    }
     updateBuyerIdentityHeader();
     updateSummary();
   }
@@ -3284,14 +3304,17 @@ function openInvoiceForm(cid, editInv, opts){
                 <span class="inv-row-label">تاریخ فاکتور</span>
                 ${shamsiDateInputHTML('f-date', invoiceDateStr)}
               </div>
-              ${invoiceOneOff ? `<div class="inv-row">
-                <label class="inv-row-label" for="f-buyer">نام خریدار <small>(اختیاری)</small></label>
-                <input type="text" id="f-buyer" class="inv-row-input" autocomplete="off" placeholder="مثلاً: آقای رضایی" value="${esc(invoiceBuyerName)}">
+              ${invoiceOneOff ? `<div class="inv-row inv-row-buyer" id="f-buyer-row">
+                <div class="inv-buyer-field" id="f-buyer-field">
+                  <label class="inv-row-label" for="f-buyer">نام خریدار <small>(اختیاری)</small></label>
+                  <input type="text" id="f-buyer" class="inv-row-input" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="مثلاً: آقای رضایی" value="${esc(invoiceBuyerName)}" aria-describedby="f-buyer-feedback">
+                </div>
+                <p class="inv-buyer-feedback" id="f-buyer-feedback" aria-live="polite">با وارد کردن نام، حساب مستقل خریدار پیشنهاد می‌شود.</p>
                 ${editInv?'<small class="inv-buyer-edit-hint">با ثبت نام، فاکتور و دریافت‌ها/چک‌های متصل به حساب مستقل همان شخص منتقل می‌شوند.</small>':''}
                 <div id="f-buyer-identity-wrap" class="inv-buyer-identity-wrap" hidden>
-                  <label for="f-buyer-identity">این خریدار به کدام حساب تعلق دارد؟</label>
-                  <select id="f-buyer-identity"><option value="">انتخاب حساب یا ساخت حساب جدید</option></select>
-                  <small>نام یکسان لزوماً به معنی یکسان بودن هویت نیست؛ انتخاب با شماست.</small>
+                  <label for="f-buyer-identity">انتخاب حساب خریدار</label>
+                  <select id="f-buyer-identity"><option value="">نام را وارد کنید</option></select>
+                  <small>هیچ حسابی خودکار ادغام نمی‌شود؛ انتخاب حساب با شماست.</small>
                 </div>
               </div>` : ''}
               <div class="inv-row">
@@ -3916,7 +3939,18 @@ function openProductDrop(idx){
       if(w) w.style.display = invoiceDueEnabled ? '' : 'none';
     });
     const buyerEl = document.getElementById('f-buyer');
-    if(buyerEl) buyerEl.addEventListener('input', e=>{ invoiceBuyerName = e.target.value; updateBuyerIdentityState(); });
+    if(buyerEl){
+      const syncBuyerName = e=>{ invoiceBuyerName = e.currentTarget.value; updateBuyerIdentityState(); };
+      buyerEl.addEventListener('input', syncBuyerName);
+      buyerEl.addEventListener('change', syncBuyerName);
+      buyerEl.addEventListener('compositionend', syncBuyerName);
+      buyerEl.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); buyerEl.blur(); } });
+    }
+    const buyerRow=document.getElementById('f-buyer-row');
+    if(buyerRow) buyerRow.addEventListener('click', e=>{
+      if(e.target.closest('#f-buyer-identity,button,select,a')) return;
+      if(e.target.id!=='f-buyer') { const field=document.getElementById('f-buyer'); if(field) field.focus({preventScroll:true}); }
+    });
     const buyerIdentityEl=document.getElementById('f-buyer-identity');
     if(buyerIdentityEl) buyerIdentityEl.addEventListener('change',e=>selectBuyerIdentity(e.target.value));
     const dueDateEl = document.getElementById('f-due-date');

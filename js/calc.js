@@ -1523,7 +1523,7 @@ function _relationshipCompute(cid, ctx){
   const base = { customerId: cid, asOfDate: asOf, purchaseDays: 0, cycleDays: null, gapDays: null, lastPurchaseDate: null };
 
   if(cust && cust.oneOff){
-    return Object.assign(base, { status: 'not_applicable', color: null, label: 'مشتری یک‌بار‌مصرف', reason: 'ارزیابی رابطه برای مشتری یک‌بار‌مصرف معنا ندارد' });
+    return Object.assign(base, { status: 'not_applicable', color: null, label: 'مشتری بالقوه', reason: 'ارزیابی رابطه برای مشتری بالقوه معنا ندارد' });
   }
 
   const pd = _relationshipPurchaseDays((ctx.customerInvoices(cid) || []), ctx, cid);

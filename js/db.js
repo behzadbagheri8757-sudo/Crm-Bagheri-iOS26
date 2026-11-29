@@ -497,7 +497,7 @@ function normalizeData(parsed){
   d.invoices = (parsed.invoices||[]).map(i=>({
     id:i.id||uid(), number:optNum(i.number), customerId:i.customerId, date:i.date,
     visitId: i.visitId || null,
-    // نام خریدار (فقط برای مشتری یک‌بار‌مصرف؛ اختیاری)
+    // نام خریدار (فقط برای حساب عمومی متفرقه؛ اختیاری)
     ...((typeof i.buyerName==='string' && i.buyerName.trim()) ? {buyerName:i.buyerName.trim()} : {}),
     // Optional payment due date (YYYY-MM-DD). Absent => follow-up counts from the invoice date.
     ...((typeof i.dueDate==='string' && /^\d{4}-\d{2}-\d{2}$/.test(i.dueDate)) ? {dueDate:i.dueDate} : {}),
