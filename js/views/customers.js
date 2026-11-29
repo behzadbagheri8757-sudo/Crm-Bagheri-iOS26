@@ -133,9 +133,17 @@
       if (typeof console !== 'undefined' && console.warn) console.warn('customer list: action queue unavailable', e);
     }
     let rows = (data.customers || []).slice();
-    const q = (custQuery || '').trim().toLowerCase();
+    const oneOffMode = custFilter === 'oneoff';
+    if (oneOffMode) rows = rows.filter(function(c){ return typeof isNamedOneOffCustomer === 'function' && isNamedOneOffCustomer(c); });
+    const q = oneOffMode && typeof normalizeOneOffBuyerName === 'function'
+      ? normalizeOneOffBuyerName(custQuery)
+      : (custQuery || '').trim().toLowerCase();
     if (q) {
       rows = rows.filter(function (c) {
+        if (oneOffMode) {
+          var name = typeof normalizeOneOffBuyerName === 'function' ? normalizeOneOffBuyerName(c.name) : String(c.name || '').toLowerCase();
+          return name.includes(q);
+        }
         return (
           (c.name || '').toLowerCase().includes(q) ||
           (c.phone || '').includes(q) ||
@@ -150,18 +158,18 @@
       return { c: c, t: customerTotals(c.id, custCtx) };
     });
 
-    if (custFilter === 'debt') rows = rows.filter(function (x) { return x.t.balance > 0; });
-    else if (custFilter === 'settled') rows = rows.filter(function (x) { return x.t.balance === 0; });
-    else if (custFilter === 'credit') rows = rows.filter(function (x) { return x.t.balance < 0; });
+    if (!oneOffMode && custFilter === 'debt') rows = rows.filter(function (x) { return x.t.balance > 0; });
+    else if (!oneOffMode && custFilter === 'settled') rows = rows.filter(function (x) { return x.t.balance === 0; });
+    else if (!oneOffMode && custFilter === 'credit') rows = rows.filter(function (x) { return x.t.balance < 0; });
 
-    if (locFilter.unassigned) {
+    if (!oneOffMode && locFilter.unassigned) {
       rows = rows.filter(function (x) { return !x.c.locationId; });
-    } else if (locFilter.neighborhoodId) {
+    } else if (!oneOffMode && locFilter.neighborhoodId) {
       rows = rows.filter(function (x) { return x.c.locationId === locFilter.neighborhoodId; });
-    } else if (locFilter.routeId) {
+    } else if (!oneOffMode && locFilter.routeId) {
       const neighIds = listNeighborhoods(locFilter.routeId).map(function (n) { return n.id; });
       rows = rows.filter(function (x) { return x.c.locationId === locFilter.routeId || (x.c.locationId && neighIds.indexOf(x.c.locationId) !== -1); });
-    } else if (locFilter.regionId) {
+    } else if (!oneOffMode && locFilter.regionId) {
       const routeIds = listRoutes(locFilter.regionId).map(function (r) { return r.id; });
       let neighIds = [];
       routeIds.forEach(function (rid) { neighIds = neighIds.concat(listNeighborhoods(rid).map(function (n) { return n.id; })); });
@@ -177,7 +185,9 @@
       const d = v && v.date ? new Date(v.date + (v.time ? 'T' + v.time : 'T00:00:00')).getTime() : 0;
       return Number.isFinite(d) ? d : 0;
     }
-    if (custSortBy === 'debt') {
+    if (oneOffMode) {
+      rows.sort(function (a, b) { return (a.c.name || '').localeCompare(b.c.name || '', 'fa'); });
+    } else if (custSortBy === 'debt') {
       rows.sort(function (a, b) { return b.t.balance - a.t.balance || (a.c.name || '').localeCompare(b.c.name || '', 'fa'); });
     } else if (custSortBy === 'last_visit') {
       rows.sort(function (a, b) { return lastVisitTime(b.c) - lastVisitTime(a.c) || (a.c.name || '').localeCompare(b.c.name || '', 'fa'); });
@@ -193,15 +203,18 @@
 
     // Presentation only: result count under the filters (reads the already-computed rows).
     const countEl = document.getElementById('customer-count');
-    if (countEl) countEl.innerHTML = rows.length ? '<span class="lp-count">' + enToFaDigits(String(rows.length)) + ' مشتری</span>' : '';
+    if (countEl) countEl.innerHTML = rows.length ? '<span class="lp-count">' + enToFaDigits(String(rows.length)) + (oneOffMode ? ' حساب یک‌بارمصرف' : ' مشتری') + '</span>' : '';
 
+    var migrationHtml = oneOffMode && global.NamedOneOffMigrationUI
+      ? global.NamedOneOffMigrationUI.renderForSearch(custQuery)
+      : '';
     if (!rows.length) {
       listEl.innerHTML =
         '<div class="empty">' +
-        ((data.customers || []).length
+        (oneOffMode ? (q ? 'برای این نام حساب یک‌بارمصرفی پیدا نشد.' : 'برای مشاهده سوابق، نام شخص را جست‌وجو کنید.') : ((data.customers || []).length
           ? 'موردی با این فیلتر پیدا نشد'
-          : 'هنوز مشتری ثبت نشده است. با دکمه + مشتری جدید اضافه کنید.') +
-        '</div>';
+          : 'هنوز مشتری ثبت نشده است. با دکمه + مشتری جدید اضافه کنید.')) +
+        '</div>' + migrationHtml;
       return;
     }
 
@@ -234,7 +247,7 @@
           behindPattern: behavior.behindPattern === true,
           status: status
         });
-        const badgeHtml = badge
+        const badgeHtml = !oneOffMode && badge
           ? '<span class="customer-row-status badge tone-' + badge.tone + '">' + esc(badge.label) + '</span>'
           : '';
 
@@ -244,6 +257,13 @@
         const daysText = Number.isFinite(days)
           ? ('آخرین خرید: ' + Math.max(0, Math.round(days)) + ' روز پیش')
           : 'هنوز خریدی ثبت نشده';
+        const oneOffInvoiceCount = oneOffMode
+          ? (typeof oneOffValidInvoiceCount === 'function' ? oneOffValidInvoiceCount(c.id, data) : customerInvoices(c.id, custCtx).filter(function(inv){ return typeof isValidOneOffConversionInvoice === 'function' ? isValidOneOffConversionInvoice(inv) : !!(inv && inv.id && !inv.deletedAt && !inv.isDeleted && inv.deleted !== true && !inv.voidedAt && !inv.isVoided && inv.voided !== true && inv.cancelled !== true && !inv.isDraft && inv.type !== 'return' && inv.kind !== 'return' && inv.isReturn !== true && !['draft','deleted','void','voided','cancelled','canceled','aborted','return'].includes(String(inv.status||'').toLowerCase())); }).length)
+          : 0;
+        const oneOffPaymentCount = oneOffMode ? customerPayments(c.id, custCtx).length : 0;
+        const metaText = oneOffMode
+          ? (enToFaDigits(String(oneOffInvoiceCount)) + ' فاکتور معتبر · ' + enToFaDigits(String(oneOffPaymentCount)) + ' پرداخت')
+          : daysText;
         const watchTitle = watchCount > 0 ? 'هشدار فعال: ' + watchCount + ' مورد' : '';
 
         return (
@@ -256,11 +276,11 @@
           '<span class="customer-row-main">' +
           '<span class="customer-row-title-line">' +
           '<span class="customer-row-name tx-row-title">' + esc(c.name) + '</span>' +
-          customerSparklineHtml(c.id, custCtx) +
+          (oneOffMode ? '' : customerSparklineHtml(c.id, custCtx)) +
           '</span>' +
           '<span class="customer-row-meta-line">' +
           badgeHtml +
-          '<span class="customer-row-meta">' + esc(daysText) + '</span>' +
+          '<span class="customer-row-meta">' + esc(metaText) + '</span>' +
           (watchCount > 0
             ? '<span class="customer-row-watch" aria-label="هشدار فعال" title="' + esc(watchTitle) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg></span>'
             : '') +
@@ -276,7 +296,7 @@
           '</a>'
         );
       })
-      .join('');
+      .join('') + migrationHtml;
   }
 
   // برگهٔ موقعیت مشترک (منطقه ← مسیر ← محله) — همان مغازه‌های بالقوه
@@ -306,19 +326,19 @@
       return '<button type="button" class="chip ' + (custFilter === id ? 'active' : '') + '" data-filter="' + id + '">' + label + '</button>';
     };
     root.innerHTML =
-      '<div class="lp-search-row"><div class="field lp-search"><input id="customer-search" placeholder="جستجوی نام، آدرس، تلفن، منطقه و…" value="' + esc(custQuery) + '" autocomplete="off"></div>' +
+      '<div class="lp-search-row"><div class="field lp-search"><input id="customer-search" placeholder="' + (custFilter === 'oneoff' ? 'جستجوی نام شخص یک‌بارمصرف…' : 'جستجوی نام، آدرس، تلفن، منطقه و…') + '" value="' + esc(custQuery) + '" autocomplete="off"></div>' +
       '<button type="button" class="lp-filter-btn" id="customer-filter" aria-label="فیلتر منطقه"></button></div>' +
-      '<div class="chip-row segmented-control" id="customer-chips">' + chip('all','همه') + chip('debt','بدهکار') + chip('settled','تسویه') + chip('credit','بستانکار') + '</div>' +
+      '<div class="chip-row segmented-control" id="customer-chips">' + chip('all','همه') + chip('debt','بدهکار') + chip('settled','تسویه') + chip('credit','بستانکار') + chip('oneoff','یک‌بارمصرف') + '</div>' +
       '<div class="lp-summary-row">' +
       '<div id="customer-count" class="lp-summary"></div>' +
-      '<div class="lp-sort"><label for="customer-sort">مرتب‌سازی</label>' +
+      '<div class="lp-sort"' + (custFilter === 'oneoff' ? ' style="display:none"' : '') + '><label for="customer-sort">مرتب‌سازی</label>' +
       '<select id="customer-sort">' +
       '<option value="priority" ' + (custSortBy === 'priority' ? 'selected' : '') + '>اولویت</option>' +
       '<option value="last_visit" ' + (custSortBy === 'last_visit' ? 'selected' : '') + '>آخرین ویزیت</option>' +
       '<option value="debt" ' + (custSortBy === 'debt' ? 'selected' : '') + '>بدهی</option>' +
       '<option value="name" ' + (custSortBy === 'name' ? 'selected' : '') + '>نام</option>' +
       '</select></div></div>' +
-      '<div class="customer-list-trend-hint"><span class="customer-list-trend-sample"><i></i><b></b></span><span>روند خرید · ۸ هفته اخیر</span></div>' +
+      '<div class="customer-list-trend-hint"' + (custFilter === 'oneoff' ? ' style="display:none"' : '') + '><span class="customer-list-trend-sample"><i></i><b></b></span><span>روند خرید · ۸ هفته اخیر</span></div>' +
       '<div id="customer-list"></div>';
 
     const searchEl = document.getElementById('customer-search');
@@ -330,13 +350,24 @@
       const fn = function () {
         custFilter = btn.getAttribute('data-filter');
         document.querySelectorAll('#customer-chips [data-filter]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-filter') === custFilter); });
+        const search = document.getElementById('customer-search');
+        if (search) search.placeholder = custFilter === 'oneoff' ? 'جستجوی نام شخص یک‌بارمصرف…' : 'جستجوی نام، آدرس، تلفن، منطقه و…';
+        const filter = document.getElementById('customer-filter');
+        if (filter) filter.style.display = custFilter === 'oneoff' ? 'none' : '';
+        const sort = document.querySelector('#customer-sort');
+        if (sort && sort.parentElement) sort.parentElement.style.display = custFilter === 'oneoff' ? 'none' : '';
+        const trend = document.querySelector('.customer-list-trend-hint');
+        if (trend) trend.style.display = custFilter === 'oneoff' ? 'none' : '';
         renderCustomerListOnly();
       };
       btn.addEventListener('click', fn); chipHandlers.push({el:btn, fn:fn});
     });
 
     const filterBtn = document.getElementById('customer-filter');
-    filterBtn.addEventListener('click', renderLocationFilterSheet);
+    if (filterBtn) {
+      filterBtn.style.display = custFilter === 'oneoff' ? 'none' : '';
+      filterBtn.addEventListener('click', renderLocationFilterSheet);
+    }
 
     const sortEl = document.getElementById('customer-sort');
     sortHandler = function (e) { custSortBy = e.target.value; renderCustomerListOnly(); };
@@ -353,6 +384,10 @@
       }
       const row = e.target.closest('[data-open-customer]');
       if (!row) return;
+      if (custFilter === 'oneoff') {
+        navigateToCustomer(row.getAttribute('data-open-customer'));
+        return;
+      }
       if (typeof isSpaShell === 'function' && isSpaShell()) {
         e.preventDefault();
         if (typeof openCustomerQuickView === 'function') openCustomerQuickView(row.getAttribute('data-open-customer'));
@@ -387,7 +422,7 @@
     if (nav) nav.style.display = '';
 
     custQuery = '';
-    custFilter = (params && ['debt', 'settled', 'credit'].indexOf(params.filter) !== -1) ? params.filter : 'all';
+    custFilter = (params && ['debt', 'settled', 'credit', 'oneoff'].indexOf(params.filter) !== -1) ? params.filter : 'all';
     custSortBy = 'priority';
     locFilter = { regionId: '', routeId: '', neighborhoodId: '', unassigned: false };
     custCtx = typeof createComputationContext === 'function'
@@ -395,6 +430,7 @@
       : null;
     custPriorityMap = null; // fresh on entering the page
     drawCustomersPage(root);
+    if (global.NamedOneOffMigrationUI && typeof global.NamedOneOffMigrationUI.bind === 'function') global.NamedOneOffMigrationUI.bind(root);
 
     // A real data refresh (invoice/payment/visit recorded elsewhere) can
     // change risk/story output — invalidate the cache then, not on every

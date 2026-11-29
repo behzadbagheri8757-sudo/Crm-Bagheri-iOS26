@@ -19,6 +19,15 @@
 
   function money(v) { return toman(Math.round(Number(v) || 0)) + ' ت'; }
 
+  var dashboardCustomerVisibilityCache = Object.create(null);
+  function dashboardVisibleCustomerById(cid){
+    if(!cid) return true;
+    if(Object.prototype.hasOwnProperty.call(dashboardCustomerVisibilityCache,cid)) return dashboardCustomerVisibilityCache[cid];
+    var customer=(data.customers||[]).find(function(c){return c && c.id===cid;});
+    var visible=!customer || typeof oneOffDashboardVisible!=='function' || oneOffDashboardVisible(customer,data);
+    dashboardCustomerVisibilityCache[cid]=visible;
+    return visible;
+  }
 
 
   /* Quick Actions: opens a tiny customer picker, then delegates to the existing
@@ -87,11 +96,11 @@
     try {
       if (typeof calculateAllActions === 'function') {
         items = (calculateAllActions(ctx) || []).filter(function (a) {
-          return a && a.actionType !== 'no_action';
+          return a && a.actionType !== 'no_action' && dashboardVisibleCustomerById(a.customerId);
         });
       } else if (typeof calculateAllCustomerActions === 'function') {
         items = (calculateAllCustomerActions(ctx) || []).filter(function (a) {
-          return a && a.actionType !== 'no_action';
+          return a && a.actionType !== 'no_action' && dashboardVisibleCustomerById(a.customerId);
         });
       }
     } catch (e) { return ''; }
@@ -261,7 +270,9 @@
 
     try {
       if (ctx && typeof ctx.receivableAttention === 'function') {
-        att = ctx.receivableAttention();
+        var rawAtt=ctx.receivableAttention();
+        var visibleRows=(rawAtt.rows||[]).filter(function(r){return dashboardVisibleCustomerById(r.customerId);});
+        att={count:visibleRows.length,totalBalance:visibleRows.reduce(function(sum,r){return sum+(Number(r.balance)||0);},0),rows:visibleRows};
       }
     } catch (e1) {}
 
@@ -269,7 +280,7 @@
       var todayMs = new Date(todayISO() + 'T00:00:00').getTime();
       var allChecks = (typeof data !== 'undefined' && Array.isArray(data.checks)) ? data.checks : [];
       allChecks.forEach(function (c) {
-        if (!c || !c.dueDate) return;
+        if (!c || !c.dueDate || !dashboardVisibleCustomerById(c.customerId)) return;
         // همان تعریف checkStatusLabel در checks.js: فقط 'cleared' نادیده گرفته می‌شود
         if (c.status === 'cleared') return;
 
@@ -346,7 +357,9 @@
     var att = { count: 0, rows: [] };
     try {
       if (ctx && typeof ctx.receivableAttention === 'function') {
-        att = ctx.receivableAttention();
+        var rawAtt=ctx.receivableAttention();
+        var visibleRows=(rawAtt.rows||[]).filter(function(r){return dashboardVisibleCustomerById(r.customerId);});
+        att={count:visibleRows.length,totalBalance:visibleRows.reduce(function(sum,r){return sum+(Number(r.balance)||0);},0),rows:visibleRows};
       }
     } catch (e) {}
     if (!att.rows.length) return;
@@ -413,7 +426,7 @@
 
 
   function recentInvoicesHtml(ctx) {
-    const invs = (data.invoices || []).slice().sort(function (a, b) {
+    const invs = (data.invoices || []).filter(function(inv){return dashboardVisibleCustomerById(inv && inv.customerId);}).slice().sort(function (a, b) {
       return (b.date || '').localeCompare(a.date || '') || String(b.number || '').localeCompare(String(a.number || ''));
     }).slice(0, 5);
     if (!invs.length) return '';
@@ -430,6 +443,7 @@
   function recentVisitsHtml() {
     const items = [];
     (data.customers || []).forEach(function (c) {
+      if(!dashboardVisibleCustomerById(c.id)) return;
       (c.visits || []).forEach(function (v) { items.push({ customerId: c.id, name: c.name, date: v.date, time: v.time, result: v.result }); });
     });
     items.sort(function (a, b) { return (b.date || '').localeCompare(a.date || '') || (b.time || '').localeCompare(a.time || ''); });
@@ -570,6 +584,7 @@
   }
 
   async function renderInto(root, isStale, ctx) {
+    dashboardCustomerVisibilityCache = Object.create(null);
     // Lifecycle reconcile before painting Watch summary (additive; fail-open)
     if (typeof reconcileWatchLifecycle === 'function') {
       try { await reconcileWatchLifecycle(null, ctx); } catch (eRec) { console.warn('watch lifecycle reconcile failed', eRec); }
@@ -590,7 +605,6 @@
     const focusActions = todaysActionsHtml(ctx);
     const watchSummary = watchSummaryHtml(ctx);
     const namedOneOffConversions = namedOneOffConversionHtml();
-    const namedOneOffMigration = namedOneOffMigrationHtml();
     const activityInvoices = recentInvoicesHtml(ctx);
     const activityVisits = recentVisitsHtml();
     const activityBody = activityInvoices + activityVisits;
@@ -606,7 +620,6 @@
       '<div class="dashboard-eyebrow">مرکز فرماندهی روزانه</div>' +
       alertBar +
       namedOneOffConversions +
-      namedOneOffMigration +
       commitmentsGroupHtml() +
       todaySnapshot +
       targetHtml(metrics) +
@@ -659,10 +672,10 @@
       '</a>';
   }
   function openPaymentCount() {
-    return typeof PaymentPromises !== 'undefined' ? PaymentPromises.pendingList().length : 0;
+    return typeof PaymentPromises !== 'undefined' ? PaymentPromises.pendingList().filter(function(p){return dashboardVisibleCustomerById(p.customerId);}).length : 0;
   }
   function openDeliveryCount() {
-    return typeof DeliveryPromises !== 'undefined' ? DeliveryPromises.pendingAll().length : 0;
+    return typeof DeliveryPromises !== 'undefined' ? DeliveryPromises.pendingAll().filter(function(p){return dashboardVisibleCustomerById(p.customerId);}).length : 0;
   }
   function commitmentsGroupHtml() {
     var visit = typeof VisitPlanUI !== 'undefined' ? (VisitPlanUI.dashboardHtml() || '') : '';
@@ -691,27 +704,6 @@
     return '<section class="dashboard-block named-oneoff-conversion"><div class="dashboard-block-head"><div class="dash-section-label"><span>پیشنهاد تبدیل به مشتری</span></div></div><div class="named-oneoff-list">'+cards+'</div></section>';
   }
 
-  function namedOneOffMigrationHtml(){
-    if(typeof getNamedOneOffMigrationReport!=='function') return '';
-    var report=getNamedOneOffMigrationReport();
-    if(!report.groups.length) return '';
-    var linkedP=report.groups.reduce(function(n,g){return n+g.linkedPayments;},0);
-    var linkedC=report.groups.reduce(function(n,g){return n+g.linkedChecks;},0);
-    var cards=report.groups.map(function(g){
-      var reviewHint=g.invoices.length>1 ? '<p class="named-oneoff-migration-warning">همهٔ فاکتورهای این نام دقیق به یک حساب منتقل می‌شوند؛ فقط در صورت تأیید تعلق آن‌ها به یک شخص ادامه دهید.</p>' : '';
-      var state=g.blockedReason
-        ? '<p class="named-oneoff-migration-warning">'+esc(g.blockedReason)+'</p>'
-        : '<button type="button" data-oneoff-migrate="'+esc(g.key)+'">تأیید هویت و انتقال سوابق این نام</button>';
-      return '<article class="named-oneoff-migration-row"><div><strong>'+esc(g.name)+'</strong><span>'+faDigits(g.invoices.length)+' فاکتور · '+faDigits(g.linkedPayments)+' پرداخت متصل · '+faDigits(g.linkedChecks)+' چک متصل</span>'+reviewHint+'</div>'+state+'</article>';
-    }).join('');
-    var similar=report.similarPairs.length
-      ? '<p class="named-oneoff-migration-warning">'+faDigits(report.similarPairs.length)+' جفت نام مشابه شناسایی شد؛ هیچ‌کدام خودکار ادغام نمی‌شوند.</p>' : '';
-    return '<section class="dashboard-block named-oneoff-migration"><div class="dashboard-block-head"><div class="dash-section-label"><span>بررسی سوابق متفرقه‌های قدیمی</span></div></div>'+
-      '<p class="named-oneoff-migration-summary">'+faDigits(report.invoiceCount)+' فاکتور دارای نام خریدار · '+faDigits(report.uniqueNames)+' گروه نام یکتا · '+faDigits(report.ambiguousGroupCount||0)+' گروه با چند فاکتور هم‌نام · '+faDigits(report.similarPairs.length)+' جفت نام مشابه · '+faDigits(linkedP)+' پرداخت متصل · '+faDigits(linkedC)+' چک متصل</p>'+
-      '<p class="named-oneoff-migration-summary">پرداخت بدون فاکتور در حساب عمومی: '+faDigits(report.unlinkedPayments)+' · چک بدون فاکتور: '+faDigits(report.unlinkedChecks)+'؛ این موارد به هیچ شخصی منتقل نمی‌شوند.</p>'+similar+
-      '<div class="named-oneoff-migration-list">'+cards+'</div></section>';
-  }
-
   function bindNamedOneOffDashboard(root){
     if(!root || root.__namedOneOffBound) return;
     root.__namedOneOffBound=true;
@@ -735,9 +727,13 @@
         var report=typeof getNamedOneOffMigrationReport==='function' ? getNamedOneOffMigrationReport() : null;
         var group=report && report.groups.find(function(g){return g.key===key;});
         if(!group || group.blockedReason) return;
-        var ok=await appConfirm('تمام فاکتورهای دارای نام دقیق «'+group.name+'» و پرداخت‌ها/چک‌های متصل به آن‌ها به یک حساب مستقل منتقل شوند؟ نام‌های مشابه ادغام نمی‌شوند.');
+        var targetSelect=Array.from(root.querySelectorAll('[data-oneoff-target]')).find(function(el){return el.getAttribute('data-oneoff-target')===key;});
+        var targetChoice=targetSelect ? targetSelect.value : '';
+        if(!targetChoice){ if(typeof showToast==='function') showToast('ابتدا حساب مقصد را انتخاب کنید'); return; }
+        var targetLabel=targetChoice==='new' ? 'حساب مستقل جدید' : ((group.existingCustomers||[]).find(function(c){return 'existing:'+c.id===targetChoice;})||{}).name||'حساب انتخاب‌شده';
+        var ok=await appConfirm('سوابق دارای نام دقیق «'+group.name+'» به «'+targetLabel+'» منتقل شوند؟ این عملیات فقط با تأیید شما انجام می‌شود.');
         if(!ok) return;
-        var result=await migrateNamedOneOffBuyerGroup(key);
+        var result=await migrateNamedOneOffBuyerGroup(key,targetChoice);
         if(result && result.ok){ if(typeof showToast==='function') showToast('سوابق به حساب مستقل منتقل شد'); if(typeof render==='function') render(); }
         else if(typeof appAlert==='function') appAlert((result && result.error) || 'مهاجرت انجام نشد');
       }
@@ -811,5 +807,27 @@
     };
   }
 
+  global.NamedOneOffMigrationUI = {
+    renderForSearch: function(query){
+      var q=typeof normalizeOneOffBuyerName==='function' ? normalizeOneOffBuyerName(query) : String(query||'').trim().toLowerCase();
+      if(!q || typeof getNamedOneOffMigrationReport!=='function') return '';
+      var report=getNamedOneOffMigrationReport();
+      var groups=(report.groups||[]).filter(function(g){
+        var name=typeof normalizeOneOffBuyerName==='function' ? normalizeOneOffBuyerName(g.name) : String(g.name||'').trim().toLowerCase();
+        return name.indexOf(q)!==-1;
+      });
+      if(!groups.length) return '';
+      var cards=groups.map(function(g){
+        var reviewHint=g.invoices.length>1 ? '<p class="named-oneoff-migration-warning">همهٔ فاکتورهای دارای این نام دقیق به یک حساب منتقل می‌شوند؛ فقط در صورت تأیید تعلق آن‌ها به یک شخص ادامه دهید.</p>' : '';
+        var allocated=(g.unlinkedPayments||0)+(g.unlinkedChecks||0);
+        var allocatedHint=allocated ? '<span>'+faDigits(g.unlinkedPayments||0)+' پرداخت و '+faDigits(g.unlinkedChecks||0)+' چک بدون invoiceId با تخصیص مشخص</span>' : '';
+        var options='<option value="">انتخاب حساب مقصد…</option>'+(g.existingCustomers||[]).map(function(c){return '<option value="existing:'+esc(c.id)+'">حساب موجود: '+esc(c.name)+' · مانده '+toman(c.balance)+' ت'+(c.phone?' · '+esc(c.phone):'')+'</option>';}).join('')+'<option value="new">ساخت حساب مستقل جدید</option>';
+        var state=g.blockedReason ? '<p class="named-oneoff-migration-warning">'+esc(g.blockedReason)+'</p>' : '<div class="named-oneoff-migration-target"><select data-oneoff-target="'+esc(g.key)+'">'+options+'</select><button type="button" data-oneoff-migrate="'+esc(g.key)+'">تأیید هویت و انتقال سوابق این نام</button></div>';
+        return '<article class="named-oneoff-migration-row"><div><strong>'+esc(g.name)+'</strong><span>'+faDigits(g.invoices.length)+' فاکتور · '+faDigits(g.linkedPayments)+' پرداخت متصل · '+faDigits(g.linkedChecks)+' چک متصل</span>'+allocatedHint+reviewHint+'</div>'+state+'</article>';
+      }).join('');
+      return '<section class="dashboard-block named-oneoff-migration"><div class="dashboard-block-head"><div class="dash-section-label"><span>سوابق قدیمی منطبق با جست‌وجو</span></div></div><div class="named-oneoff-migration-list">'+cards+'</div></section>';
+    },
+    bind: bindNamedOneOffDashboard
+  };
   global.DashboardView = { mount: mount, unmount: function () {} };
 })(typeof window !== 'undefined' ? window : this);
