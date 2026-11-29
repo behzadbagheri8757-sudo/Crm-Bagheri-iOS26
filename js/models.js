@@ -69,8 +69,13 @@ function isAggregateOneOffCustomer(c){
 }
 function isNamedOneOffCustomer(c){ return !!(c && c.oneOff && c.oneOffType === 'named'); }
 function normalizeOneOffBuyerName(value){
-  return String(value == null ? '' : value).trim()
-    .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[\s\u200c]+/g, ' ').toLowerCase();
+  // Identity key: Persian/Arabic letter variants and all whitespace are ignored.
+  // Thus «محمدعلیزاده»، «محمد علیزاده» and ZWNJ variants resolve to one exact key.
+  return String(value == null ? '' : value)
+    .normalize('NFKC')
+    .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
+    .replace(/[\s\u200c\u200d\ufeff]+/g, '')
+    .toLowerCase();
 }
 function isValidOneOffConversionInvoice(inv){
   if(!inv || !inv.id || inv.deletedAt || inv.isDeleted || inv.deleted === true || inv.voidedAt || inv.isVoided || inv.voided === true || inv.cancelled === true || inv.isDraft) return false;
@@ -82,6 +87,9 @@ function isValidOneOffConversionInvoice(inv){
 function oneOffValidInvoiceCount(customerId, src){
   var invoices = (src && src.invoices) || (typeof data !== 'undefined' && data.invoices) || [];
   return invoices.filter(function(inv){ return inv && inv.customerId === customerId && isValidOneOffConversionInvoice(inv); }).length;
+}
+function oneOffDashboardVisible(customer, src){
+  return !isNamedOneOffCustomer(customer) || oneOffValidInvoiceCount(customer.id, src) >= 4;
 }
 function oneOffConversionEligible(customer, src){
   if(!isNamedOneOffCustomer(customer)) return false;

@@ -653,33 +653,54 @@ function oneOffNameSimilarity(a,b){
 }
 function getNamedOneOffMigrationReport(){
   const aggregates=(data.customers||[]).filter(isAggregateOneOffCustomer);
+  const aggregateIds=new Set(aggregates.map(c=>c.id));
   const groups=new Map();
+  const invoiceGroupById=new Map();
   aggregates.forEach(function(c){
     (data.invoices||[]).forEach(function(inv){
       if(!inv || inv.customerId!==c.id || !String(inv.buyerName||'').trim()) return;
       const name=String(inv.buyerName).trim(), normalized=normalizeOneOffBuyerName(name);
       if(!normalized) return;
       const key=String(c.id)+'|'+normalized;
-      if(!groups.has(key)) groups.set(key,{key,aggregateId:c.id,aggregateName:c.name,name,normalized,invoices:[],linkedPayments:0,linkedChecks:0,unlinkedAllocationRefs:0,blockedReason:''});
-      groups.get(key).invoices.push(inv);
+      if(!groups.has(key)) groups.set(key,{key,aggregateId:c.id,aggregateName:c.name,name,normalized,invoices:[],linkedPayments:0,linkedChecks:0,unlinkedPayments:0,unlinkedChecks:0,blockedReason:'',existingCustomers:[]});
+      const group=groups.get(key);
+      group.invoices.push(inv);
+      invoiceGroupById.set(String(inv.id),group);
     });
   });
   const list=Array.from(groups.values());
-  list.forEach(function(g){ g.invoiceIds=new Set(g.invoices.map(x=>String(x.id))); });
   list.forEach(function(g){
-    const ids=g.invoiceIds;
+    const ids=new Set(g.invoices.map(x=>String(x.id)));
     const linkedP=(data.payments||[]).filter(p=>p && ids.has(String(p.invoiceId)));
     const linkedC=(data.checks||[]).filter(c=>c && ids.has(String(c.invoiceId)));
     g.linkedPayments=linkedP.length; g.linkedChecks=linkedC.length;
     if(linkedP.some(p=>p.customerId!==g.aggregateId) || linkedC.some(c=>c.customerId!==g.aggregateId)) g.blockedReason='پرداخت یا چک متصل، customerId متفاوت دارد';
-    const allocations=(data.payments||[]).concat(data.checks||[]).filter(function(x){
-      return x && !x.invoiceId && Array.isArray(x.debtAllocations) && x.debtAllocations.some(a=>a && a.type==='invoice' && ids.has(String(a.invoiceId)));
-    });
-    g.unlinkedAllocationRefs=allocations.length;
-    if(allocations.length) g.blockedReason='پرداخت/چک بدون invoiceId دارای تخصیص ثبت‌شده به این فاکتورهاست؛ انتقال خودکار برای حفظ FIFO مجاز نیست';
-    const existing=namedOneOffMatches(g.name);
-    if(existing.length>1) g.blockedReason='چند حساب یک‌بارمصرف با همین نام وجود دارد؛ انتخاب هویت لازم است';
-    g.existingCustomerId=existing.length===1 ? existing[0].id : null;
+    g.invoiceIds=ids;
+  });
+  // A no-invoiceId receipt/check is attributable only when every stored allocation
+  // points to invoices belonging to this one exact named-buyer group.
+  const allocationRecords=(data.payments||[]).concat(data.checks||[]).filter(function(x){
+    return x && !x.invoiceId && aggregateIds.has(x.customerId) && Array.isArray(x.debtAllocations) && x.debtAllocations.some(a=>a && a.type==='invoice' && a.invoiceId);
+  });
+  allocationRecords.forEach(function(record){
+    const allocations=record.debtAllocations||[];
+    const refs=allocations.filter(a=>a && a.type==='invoice' && a.invoiceId);
+    const touched=[];
+    refs.forEach(function(a){ const g=invoiceGroupById.get(String(a.invoiceId)); if(g && touched.indexOf(g)===-1) touched.push(g); });
+    if(!touched.length) return;
+    const oneGroup=touched.length===1;
+    const allRefsKnown=refs.length===allocations.length && refs.every(a=>invoiceGroupById.get(String(a.invoiceId))===touched[0]);
+    const sameAggregate=oneGroup && record.customerId===touched[0].aggregateId;
+    if(oneGroup && allRefsKnown && sameAggregate){
+      const g=touched[0];
+      if((data.payments||[]).indexOf(record)>=0) g.unlinkedPayments++;
+      else g.unlinkedChecks++;
+    }else{
+      touched.forEach(function(g){ g.blockedReason='پرداخت/چک بدون invoiceId دارای تخصیص مبهم یا مشترک بین چند شخص است؛ انتقال متوقف شد'; });
+    }
+  });
+  list.forEach(function(g){
+    g.existingCustomers=namedOneOffMatches(g.name).map(function(c){return {id:c.id,name:c.name,phone:c.phone||'',balance:customerTotals(c.id).balance};});
     delete g.invoiceIds;
   });
   const similarPairs=[];
@@ -688,29 +709,44 @@ function getNamedOneOffMigrationReport(){
     if((sameName && list[i].aggregateId!==list[j].aggregateId) || (list[i].aggregateId===list[j].aggregateId && oneOffNameSimilarity(list[i].name,list[j].name)))
       similarPairs.push({a:list[i].name,b:list[j].name,sameName:sameName});
   }
-  const aggregateIds=new Set(aggregates.map(c=>c.id));
   const unlinkedPayments=(data.payments||[]).filter(p=>p && aggregateIds.has(p.customerId) && !p.invoiceId).length;
   const unlinkedChecks=(data.checks||[]).filter(c=>c && aggregateIds.has(c.customerId) && !c.invoiceId).length;
   return {groups:list.sort((a,b)=>a.name.localeCompare(b.name,'fa')),invoiceCount:list.reduce((n,g)=>n+g.invoices.length,0),uniqueNames:list.length,ambiguousGroupCount:list.filter(g=>g.invoices.length>1).length,similarPairs,unlinkedPayments,unlinkedChecks};
 }
-async function migrateNamedOneOffBuyerGroup(groupKey){
+async function migrateNamedOneOffBuyerGroup(groupKey, targetChoice){
   const report=getNamedOneOffMigrationReport();
   const group=report.groups.find(g=>g.key===groupKey);
   if(!group) return {ok:false,error:'گروه مهاجرت پیدا نشد یا قبلاً منتقل شده است'};
   if(group.blockedReason) return {ok:false,error:group.blockedReason};
+  if(targetChoice!=='new' && String(targetChoice||'').indexOf('existing:')!==0) return {ok:false,error:'ابتدا حساب مقصد را انتخاب کنید'};
   const invoices=(data.invoices||[]).filter(i=>i && i.customerId===group.aggregateId && normalizeOneOffBuyerName(i.buyerName)===group.normalized);
   if(!invoices.length) return {ok:false,error:'فاکتور قابل انتقال وجود ندارد'};
   const ids=new Set(invoices.map(i=>String(i.id)));
   const linkedPayments=(data.payments||[]).filter(p=>p && ids.has(String(p.invoiceId)));
   const linkedChecks=(data.checks||[]).filter(c=>c && ids.has(String(c.invoiceId)));
   if(linkedPayments.some(p=>p.customerId!==group.aggregateId) || linkedChecks.some(c=>c.customerId!==group.aggregateId)) return {ok:false,error:'ارتباط پرداخت/چک با حساب عمومی ناسازگار است'};
-  const blockers=(data.payments||[]).concat(data.checks||[]).filter(x=>x && !x.invoiceId && Array.isArray(x.debtAllocations) && x.debtAllocations.some(a=>a && a.type==='invoice' && ids.has(String(a.invoiceId))));
-  if(blockers.length) return {ok:false,error:'پرداخت یا چک بدون invoiceId به این فاکتورها تخصیص دارد؛ انتقال امن بدون بررسی دستی ممکن نیست'};
+  const unlinkedCandidates=(data.payments||[]).concat(data.checks||[]).filter(function(x){
+    if(!x || x.invoiceId || x.customerId!==group.aggregateId || !Array.isArray(x.debtAllocations)) return false;
+    const a=x.debtAllocations;
+    return a.length>0 && a.every(function(row){return row && row.type==='invoice' && ids.has(String(row.invoiceId));});
+  });
+  const ambiguous=(data.payments||[]).concat(data.checks||[]).some(function(x){
+    if(!x || x.invoiceId || x.customerId!==group.aggregateId || !Array.isArray(x.debtAllocations)) return false;
+    const touches=x.debtAllocations.some(a=>a && a.type==='invoice' && ids.has(String(a.invoiceId)));
+    return touches && !unlinkedCandidates.includes(x);
+  });
+  if(ambiguous) return {ok:false,error:'پرداخت یا چک بدون invoiceId دارای تخصیص مبهم است؛ انتقال متوقف شد'};
   const existing=namedOneOffMatches(group.name);
-  if(existing.length>1) return {ok:false,error:'چند حساب هم‌نام وجود دارد؛ مهاجرت خودکار متوقف شد'};
+  let customer=null;
+  if(targetChoice==='new'){
+    customer=null;
+  }else{
+    const targetId=String(targetChoice).slice(9);
+    customer=existing.find(c=>c.id===targetId)||null;
+    if(!customer) return {ok:false,error:'حساب مقصد انتخاب‌شده معتبر نیست؛ فهرست حساب‌های هم‌نام را دوباره بررسی کنید'};
+  }
   const snapshot=JSON.parse(JSON.stringify(data));
   try{
-    let customer=existing[0]||null;
     if(!customer){
       customer={id:uid(),name:group.name,ownerName:'',phone:'',address:'',region:'',route:'',note:'',openingBalance:0,visits:[],active:true,oneOff:true,oneOffType:'named',conversionEventSeq:0,conversionDeferredAtEventSeq:null};
       data.customers.push(customer);
@@ -718,8 +754,12 @@ async function migrateNamedOneOffBuyerGroup(groupKey){
     invoices.forEach(i=>{i.customerId=customer.id;});
     linkedPayments.forEach(p=>{p.customerId=customer.id;});
     linkedChecks.forEach(c=>{c.customerId=customer.id;});
+    unlinkedCandidates.forEach(x=>{x.customerId=customer.id;});
+    // Stored debtAllocations remain intact as audit references (invoice IDs do not change).
+    // customerFifoAllocation recalculates the live FIFO from the moved records and new account ID.
+    if(typeof customerFifoAllocation==='function') customerFifoAllocation(customer.id);
     await saveData();
-    return {ok:true,customerId:customer.id,invoices:invoices.length,payments:linkedPayments.length,checks:linkedChecks.length};
+    return {ok:true,customerId:customer.id,invoices:invoices.length,payments:linkedPayments.length+unlinkedCandidates.filter(x=>(data.payments||[]).includes(x)).length,checks:linkedChecks.length+unlinkedCandidates.filter(x=>(data.checks||[]).includes(x)).length,allocationsPreserved:unlinkedCandidates.length};
   }catch(e){ restoreDataInPlace(snapshot); return {ok:false,error:'ذخیره مهاجرت شکست خورد؛ تغییرات برگردانده شد'}; }
 }
 function namedOneOffConversionCandidates(){
@@ -2662,6 +2702,55 @@ function revertInvoicePayments(inv){
   data.payments = (data.payments||[]).filter(function(p){ return p.invoiceId !== inv.id; });
   data.checks = (data.checks||[]).filter(function(c){ return c.invoiceId !== inv.id; });
 }
+function syncEditedInvoicePayments(cid, inv, cashPaid, cardPaid, transferPaid, checkPaid, checkDue, oldPayments, oldChecks, checkMeta){
+  if(!inv || !inv.id || !cid) return;
+  const date=inv.date||todayISO();
+  const oldP=(oldPayments||[]).slice();
+  const oldC=(oldChecks||[]).slice();
+  const nextPayments=[];
+  const distribute=function(rows,total){
+    const amount=Math.max(0,Number(total)||0);
+    if(!rows.length || amount<=0) return [];
+    const oldTotal=rows.reduce((sum,row)=>sum+(Number(row.amount)||0),0);
+    let remaining=amount;
+    return rows.map(function(row,index){
+      const part=index===rows.length-1 ? remaining : (oldTotal>0 ? amount*((Number(row.amount)||0)/oldTotal) : (index===0 ? amount : 0));
+      const rounded=index===rows.length-1 ? remaining : Math.round(part*100)/100;
+      remaining-=rounded;
+      return {row:row,amount:Math.max(0,rounded)};
+    }).filter(x=>x.amount>0);
+  };
+  [['cash',cashPaid],['card',cardPaid],['transfer',transferPaid]].forEach(function(pair){
+    const method=pair[0], amount=Number(pair[1])||0;
+    if(amount<=0) return;
+    const oldRows=oldP.filter(p=>p && p.method===method);
+    const rows=oldRows.length ? distribute(oldRows,amount) : [{row:{id:uid()},amount:amount}];
+    rows.forEach(function(item){
+      const row=item.row;
+      row.customerId=cid; row.date=date; row.amount=item.amount; row.method=method;
+      row.note='دریافت همراه فاکتور #'+(inv.number||'—'); row.invoiceId=inv.id;
+      nextPayments.push(row);
+    });
+  });
+  const nextChecks=[];
+  const checkAmount=Number(checkPaid)||0;
+  if(checkAmount>0){
+    const rows=oldC.length ? distribute(oldC,checkAmount) : [{row:{id:uid()},amount:checkAmount}];
+    rows.forEach(function(item,index){
+      const row=item.row;
+      row.customerId=cid; row.amount=item.amount;
+      // A single check follows the edited due date. Multiple historical checks retain
+      // their individual due dates and status/number while their aggregate is resized.
+      if(oldC.length<=1) row.dueDate=checkDue||date;
+      row.checkNumber=row.checkNumber || (checkMeta && checkMeta.checkNumber) || '';
+      row.status=row.status || (checkMeta && checkMeta.status) || 'pending';
+      row.invoiceId=inv.id;
+      nextChecks.push(row);
+    });
+  }
+  data.payments=(data.payments||[]).filter(p=>p.invoiceId!==inv.id).concat(nextPayments);
+  data.checks=(data.checks||[]).filter(c=>c.invoiceId!==inv.id).concat(nextChecks);
+}
 
 function openInvoiceDetail(invId, cid){
   AppRouter.navigate('/invoice', { id: invId });
@@ -3061,8 +3150,15 @@ function openInvoiceForm(cid, editInv, opts){
     }
   }
 
+  function buyerBalanceWithoutEditedInvoice(customerId){
+    let balance=customerTotals(customerId,invoiceCtx).balance;
+    if(editInv && editInv.customerId===customerId){
+      balance=balance-(Number(editInv.total)||0)+(Number(editInv.cashPaid)||0)+(Number(editInv.cardPaid)||0)+(Number(editInv.transferPaid)||0)+(Number(editInv.checkPaid)||0);
+    }
+    return balance;
+  }
   function updateBuyerIdentityHeader(){
-    if(!invoiceOneOff || editInv) return;
+    if(!invoiceOneOff) return;
     const nameEl=document.querySelector('.inv-customer-name');
     if(!nameEl) return;
     let label=cust ? (cust.name||'—') : '—';
@@ -3074,14 +3170,14 @@ function openInvoiceForm(cid, editInv, opts){
     nameEl.textContent=label;
   }
   function updateBuyerIdentityState(){
-    if(!invoiceOneOff || editInv) return;
+    if(!invoiceOneOff) return;
     const normalized=normalizeOneOffBuyerName(invoiceBuyerName);
     const wrap=document.getElementById('f-buyer-identity-wrap');
     const select=document.getElementById('f-buyer-identity');
     const previousChoice=buyerIdentityChoice;
     buyerIdentityMatches=normalized ? namedOneOffMatches(invoiceBuyerName) : [];
     if(!normalized){
-      buyerIdentityChoice=''; prevBalance=customerTotals(cid,invoiceCtx).balance;
+      buyerIdentityChoice=''; prevBalance=buyerBalanceWithoutEditedInvoice(cid);
       if(wrap) wrap.hidden=true;
     }else if(!buyerIdentityMatches.length){
       buyerIdentityChoice='new'; prevBalance=0;
@@ -3098,7 +3194,7 @@ function openInvoiceForm(cid, editInv, opts){
           return '<option value="'+value+'" '+(buyerIdentityChoice===value?'selected':'')+'>حساب قبلی '+enToFaDigits(String(index+1))+' · مانده '+toman(bal)+' ت'+esc(hint)+'</option>';
         }).join('')+'<option value="new" '+(buyerIdentityChoice==='new'?'selected':'')+'>ساخت حساب مستقل جدید</option>';
       }
-      if(buyerIdentityChoice.indexOf('existing:')===0) prevBalance=customerTotals(buyerIdentityChoice.slice(9),invoiceCtx).balance;
+      if(buyerIdentityChoice.indexOf('existing:')===0) prevBalance=buyerBalanceWithoutEditedInvoice(buyerIdentityChoice.slice(9));
       else prevBalance=0;
     }
     updateBuyerIdentityHeader();
@@ -3108,7 +3204,7 @@ function openInvoiceForm(cid, editInv, opts){
     buyerIdentityChoice=value||'';
     if(buyerIdentityChoice.indexOf('existing:')===0){
       const targetId=buyerIdentityChoice.slice(9);
-      prevBalance=customerTotals(targetId,invoiceCtx).balance;
+      prevBalance=buyerBalanceWithoutEditedInvoice(targetId);
     }else if(buyerIdentityChoice==='new') prevBalance=0;
     else prevBalance=0;
     updateBuyerIdentityHeader();
@@ -3190,8 +3286,8 @@ function openInvoiceForm(cid, editInv, opts){
               </div>
               ${invoiceOneOff ? `<div class="inv-row">
                 <label class="inv-row-label" for="f-buyer">نام خریدار <small>(اختیاری)</small></label>
-                <input type="text" id="f-buyer" class="inv-row-input" autocomplete="off" placeholder="مثلاً: آقای رضایی" value="${esc(invoiceBuyerName)}" ${editInv?'disabled':''}>
-                ${editInv?'<small class="inv-buyer-edit-hint">هویت مالی فاکتور در ویرایش تغییر نمی‌کند؛ سوابق قدیمی از بخش بررسی مهاجرت داشبورد منتقل می‌شوند.</small>':''}
+                <input type="text" id="f-buyer" class="inv-row-input" autocomplete="off" placeholder="مثلاً: آقای رضایی" value="${esc(invoiceBuyerName)}">
+                ${editInv?'<small class="inv-buyer-edit-hint">با ثبت نام، فاکتور و دریافت‌ها/چک‌های متصل به حساب مستقل همان شخص منتقل می‌شوند.</small>':''}
                 <div id="f-buyer-identity-wrap" class="inv-buyer-identity-wrap" hidden>
                   <label for="f-buyer-identity">این خریدار به کدام حساب تعلق دارد؟</label>
                   <select id="f-buyer-identity"><option value="">انتخاب حساب یا ساخت حساب جدید</option></select>
@@ -3953,7 +4049,7 @@ function openProductDrop(idx){
         return;
       }
 
-      if(!editInv && invoiceOneOff && normalizeOneOffBuyerName(invoiceBuyerName) && buyerIdentityMatches.length && !buyerIdentityChoice){
+      if(invoiceOneOff && normalizeOneOffBuyerName(invoiceBuyerName) && buyerIdentityMatches.length && !buyerIdentityChoice){
         showToast('حساب خریدار را انتخاب کنید یا حساب مستقل جدید بسازید');
         btn.disabled=false;
         return;
@@ -3978,6 +4074,17 @@ function openProductDrop(idx){
         // data در حافظه دقیقاً به همین حالت (قبل از هر تغییری) برمی‌گردد تا با
         // آخرین نسخه‌ی موفق در IndexedDB ناهماهنگ نماند.
         const previousData = JSON.parse(JSON.stringify(data));
+        let invoiceCustomerId=cid;
+        if(invoiceOneOff && normalizeOneOffBuyerName(invoiceBuyerName)){
+          if(buyerIdentityChoice.indexOf('existing:')===0){
+            invoiceCustomerId=buyerIdentityChoice.slice(9);
+            const selected=data.customers.find(c=>c.id===invoiceCustomerId);
+            if(!isNamedOneOffCustomer(selected)){ restoreDataInPlace(previousData); showToast('حساب انتخاب‌شده دیگر معتبر نیست'); btn.disabled=false; return; }
+          }else if(buyerIdentityChoice==='new'){
+            const namedCustomer={id:uid(),name:String(invoiceBuyerName).trim(),ownerName:'',phone:'',address:'',region:'',route:'',note:'',openingBalance:0,visits:[],active:true,oneOff:true,oneOffType:'named',conversionEventSeq:0,conversionDeferredAtEventSeq:null};
+            data.customers.push(namedCustomer); invoiceCustomerId=namedCustomer.id;
+          }else if(buyerIdentityMatches.length){ restoreDataInPlace(previousData); showToast('حساب خریدار را انتخاب کنید یا حساب مستقل جدید بسازید'); btn.disabled=false; return; }
+        }
 
         // snapshot قبل از تغییر، برای تاریخچه و rollback احتمالی
         const before = {
@@ -3986,8 +4093,10 @@ function openProductDrop(idx){
           newBalance:editInv.newBalance,
         };
         const checkMeta = existingCheck ? {checkNumber:existingCheck.checkNumber, status:existingCheck.status} : null;
+        const oldInvoicePayments=(data.payments||[]).filter(p=>p && p.invoiceId===editInv.id);
+        const oldInvoiceChecks=(data.checks||[]).filter(c=>c && c.invoiceId===editInv.id);
 
-        // ۱) برگردوندن اثر فاکتور قبلی: موجودی کالاها + حذف پرداخت/چک مرتبط با همین فاکتور
+        // ۱) برگردوندن اثر فاکتور قبلی: موجودی کالاها + دریافت/چک‌های متصل
         const oldItemsSnap = editInv.items;
         const oldDateSnap = editInv.date;
         revertInvoiceStockEffects(editInv);
@@ -3996,6 +4105,8 @@ function openProductDrop(idx){
         // ۲) به‌روزرسانی خود فاکتور با مقادیر جدید (همون id و شماره فاکتور حفظ می‌مونه)
         if(invDueDate) editInv.dueDate = invDueDate; else delete editInv.dueDate;
         { const bn = invoiceOneOff ? String(invoiceBuyerName||'').trim() : ''; if(bn) editInv.buyerName = bn; else delete editInv.buyerName; }
+        editInv.customerId=invoiceCustomerId;
+        if(invoiceCustomerId!==cid) delete editInv.visitId;
         editInv.date = date; editInv.items = items; editInv.total = total; editInv.discount = discount; editInv.discountType = discountType;
         editInv.prevBalance = prevBalance; editInv.cashPaid = cashPaid; editInv.cardPaid = cardPaid;
         editInv.transferPaid = transferPaid; editInv.checkPaid = checkAmount; editInv.newBalance = newBalance;
@@ -4004,18 +4115,18 @@ function openProductDrop(idx){
         try{
           applyInvoiceStockEffects(items, date, editInv, false);
         }catch(e){
-          editInv.date = oldDateSnap; editInv.items = oldItemsSnap;
-          editInv.total = before.total; editInv.discount = before.discount; editInv.discountType = before.discountType;
-          editInv.cashPaid = before.cashPaid; editInv.cardPaid = before.cardPaid;
-          editInv.transferPaid = before.transferPaid; editInv.checkPaid = before.checkPaid;
-          editInv.newBalance = before.newBalance;
-          applyInvoiceStockEffects(oldItemsSnap, oldDateSnap, editInv, false);
-          pushInvoicePayments(cid, editInv, before.cashPaid, before.cardPaid, before.transferPaid, before.checkPaid, checkDue, checkMeta);
+          // Stock application can fail after partially mutating inventory. Restore the
+          // complete pre-edit graph, including the original buyer identity and linked rows.
+          restoreDataInPlace(previousData);
           appAlert((e && e.message) || 'موجودی کافی نیست یا موجودی FIFO با موجودی کالا ناسازگار است.');
           btn.disabled = false;
           return;
         }
-        pushInvoicePayments(cid, editInv, cashPaid, cardPaid, transferPaid, checkAmount, checkDue, checkMeta);
+        syncEditedInvoicePayments(invoiceCustomerId, editInv, cashPaid, cardPaid, transferPaid, checkAmount, checkDue, oldInvoicePayments, oldInvoiceChecks, checkMeta);
+        if(invoiceCustomerId!==cid && isNamedOneOffCustomer(data.customers.find(c=>c.id===invoiceCustomerId))){
+          const targetCustomer=data.customers.find(c=>c.id===invoiceCustomerId);
+          targetCustomer.conversionEventSeq=Math.max(0,Number(targetCustomer.conversionEventSeq)||0)+1;
+        }
 
         // ۴) ثبت این ویرایش در تاریخچه‌ی خود فاکتور
         editInv.editHistory = editInv.editHistory||[];
@@ -4033,8 +4144,8 @@ function openProductDrop(idx){
           btn.disabled = false;
           return;
         }
-        try{ if(typeof reconcileAcksAfterInvoice === 'function') reconcileAcksAfterInvoice(cid, items); }catch(eAck){ console.warn('reconcileAcksAfterInvoice failed', eAck); }
-        closeModal(); openInvoiceDetail(editInv.id, cid); render();
+        try{ if(typeof reconcileAcksAfterInvoice === 'function') reconcileAcksAfterInvoice(invoiceCustomerId, items); }catch(eAck){ console.warn('reconcileAcksAfterInvoice failed', eAck); }
+        closeModal(); openInvoiceDetail(editInv.id, invoiceCustomerId); render();
         showToast('فاکتور ویرایش شد؛ موجودی و حساب مشتری اصلاح شد');
         return;
       }
@@ -4132,7 +4243,7 @@ function openProductDrop(idx){
         closeModal(); openCustomerDetail(invoiceCustomerId);
       });
     });
-    if(invoiceBuyerName && !editInv) updateBuyerIdentityState();
+    if(invoiceBuyerName) updateBuyerIdentityState();
   }
   renderSheet();
 }
