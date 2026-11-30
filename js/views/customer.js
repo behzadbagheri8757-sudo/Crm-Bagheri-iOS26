@@ -1395,6 +1395,7 @@
           (c.address ? cdMeta('آدرس', c.address) : '') +
           (c.note ? cdMeta('یادداشت', c.note) : '') +
         '</div>' +
+        '<div class="btn-row" style="margin-top:10px;"><button type="button" class="btn small secondary" data-export-customer="' + esc(c.id) + '">دریافت پرونده تحلیلی مشتری</button></div>' +
       '</div>' +
 
       topAlertHtml +

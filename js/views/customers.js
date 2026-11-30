@@ -331,6 +331,7 @@
     root.innerHTML =
       '<div class="lp-search-row"><div class="field lp-search"><input id="customer-search" placeholder="' + (custFilter === 'oneoff' ? 'جستجوی نام مشتری بالقوه…' : 'جستجوی نام، آدرس، تلفن، منطقه و…') + '" value="' + esc(custQuery) + '" autocomplete="off"></div>' +
       '<button type="button" class="lp-filter-btn" id="customer-filter" aria-label="فیلتر منطقه"></button></div>' +
+      '<div class="btn-row" style="margin:8px 0;"><button type="button" class="btn small secondary" data-export-all-customers>دریافت پرونده تحلیلی تمام مشتریان</button></div>' +
       '<div class="chip-row segmented-control" id="customer-chips">' + chip('all','همه') + chip('debt','بدهکار') + chip('settled','تسویه') + chip('credit','بستانکار') + chip('oneoff','مشتری بالقوه') + '</div>' +
       '<div class="lp-summary-row">' +
       '<div id="customer-count" class="lp-summary"></div>' +
