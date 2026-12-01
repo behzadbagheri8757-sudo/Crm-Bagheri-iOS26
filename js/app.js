@@ -737,6 +737,7 @@ async function migrateNamedOneOffBuyerGroup(groupKey, targetChoice){
   });
   if(ambiguous) return {ok:false,error:'پرداخت یا چک بدون invoiceId دارای تخصیص مبهم است؛ انتقال متوقف شد'};
   const existing=namedOneOffMatches(group.name);
+  if(targetChoice==='new' && existing.length) return {ok:false,error:'حساب بالقوه هم‌نام وجود دارد؛ همان را انتخاب کنید'};
   let customer=null;
   if(targetChoice==='new'){
     customer=null;
@@ -3184,7 +3185,7 @@ function openInvoiceForm(cid, editInv, opts){
     }else{
       const previousId=previousChoice.indexOf('existing:')===0 ? previousChoice.slice(9) : '';
       buyerIdentityChoice=buyerIdentityMatches.length
-        ? ((previousChoice==='new' || buyerIdentityMatches.some(c=>c.id===previousId)) ? previousChoice : '')
+        ? (buyerIdentityMatches.some(c=>c.id===previousId) ? previousChoice : '')
         : 'new';
       if(wrap) wrap.hidden=false;
       if(select){
@@ -3196,15 +3197,14 @@ function openInvoiceForm(cid, editInv, opts){
           return '<option value="'+value+'" '+(buyerIdentityChoice===value?'selected':'')+'>'+title+esc(c.name)+' · مانده '+toman(bal)+' ت'+esc(hint)+'</option>';
         }).join('');
         const createLabel='ساخت حساب جدید برای «'+esc(String(invoiceBuyerName).trim())+'»';
-        select.innerHTML=(buyerIdentityMatches.length ? '<option value="">انتخاب حساب مقصد…</option>' : '')+options+'<option value="new" '+(buyerIdentityChoice==='new'?'selected':'')+'>'+createLabel+'</option>';
+        select.innerHTML=(buyerIdentityMatches.length ? '<option value="">انتخاب حساب مقصد…</option>' : '')+options+(buyerIdentityMatches.length ? '' : '<option value="new" '+(buyerIdentityChoice==='new'?'selected':'')+'>'+createLabel+'</option>');
       }
       if(feedback){
         if(!buyerIdentityMatches.length) feedback.textContent='حسابی با این نام پیدا نشد؛ گزینهٔ ساخت حساب جدید آماده است.';
-        else if(buyerIdentityChoice==='new') feedback.textContent='حساب‌های هم‌نام پیدا شدند؛ انتخاب ساخت حساب مستقل جدید با شماست.';
         else if(buyerIdentityChoice.indexOf('existing:')===0){
           const selected=buyerIdentityMatches.find(c=>c.id===buyerIdentityChoice.slice(9));
           feedback.textContent=selected ? 'حساب قبلی انتخاب‌شده: '+selected.name : 'حساب هم‌نام پیدا شد؛ مقصد را انتخاب کنید.';
-        }else feedback.textContent='حساب هم‌نام پیدا شد؛ حساب قبلی را انتخاب کنید یا حساب مستقل جدید بسازید.';
+        }else feedback.textContent='حساب بالقوهٔ هم‌نام موجود است؛ همان را انتخاب کنید. ساخت حساب تازه با این نام مجاز نیست.';
       }
       if(buyerIdentityChoice.indexOf('existing:')===0) prevBalance=buyerBalanceWithoutEditedInvoice(buyerIdentityChoice.slice(9));
       else prevBalance=0;
@@ -3213,7 +3213,7 @@ function openInvoiceForm(cid, editInv, opts){
     updateSummary();
   }
   function selectBuyerIdentity(value){
-    buyerIdentityChoice=value||'';
+    buyerIdentityChoice=(value==='new' && buyerIdentityMatches.length) ? '' : (value||'');
     if(buyerIdentityChoice.indexOf('existing:')===0){
       const targetId=buyerIdentityChoice.slice(9);
       prevBalance=buyerBalanceWithoutEditedInvoice(targetId);
@@ -4113,11 +4113,12 @@ function openProductDrop(idx){
           if(buyerIdentityChoice.indexOf('existing:')===0){
             invoiceCustomerId=buyerIdentityChoice.slice(9);
             const selected=data.customers.find(c=>c.id===invoiceCustomerId);
-            if(!isNamedOneOffCustomer(selected)){ restoreDataInPlace(previousData); showToast('حساب انتخاب‌شده دیگر معتبر نیست'); btn.disabled=false; return; }
-          }else if(buyerIdentityChoice==='new'){
+            if(!isNamedOneOffCustomer(selected) || normalizeOneOffBuyerName(selected.name)!==normalizeOneOffBuyerName(invoiceBuyerName)){ restoreDataInPlace(previousData); showToast('حساب انتخاب‌شده دیگر معتبر نیست'); btn.disabled=false; return; }
+          }else if(namedOneOffMatches(invoiceBuyerName).length){ restoreDataInPlace(previousData); showToast('حساب بالقوه هم‌نام موجود است؛ همان را انتخاب کنید'); btn.disabled=false; return; }
+          else{
             const namedCustomer={id:uid(),name:String(invoiceBuyerName).trim(),ownerName:'',phone:'',address:'',region:'',route:'',note:'',openingBalance:0,visits:[],active:true,oneOff:true,oneOffType:'named',conversionEventSeq:0,conversionDeferredAtEventSeq:null};
             data.customers.push(namedCustomer); invoiceCustomerId=namedCustomer.id;
-          }else if(buyerIdentityMatches.length){ restoreDataInPlace(previousData); showToast('حساب خریدار را انتخاب کنید یا حساب مستقل جدید بسازید'); btn.disabled=false; return; }
+          }
         }
 
         // snapshot قبل از تغییر، برای تاریخچه و rollback احتمالی
@@ -4199,10 +4200,11 @@ function openProductDrop(idx){
         if(buyerIdentityChoice.indexOf('existing:')===0){
           invoiceCustomerId=buyerIdentityChoice.slice(9);
           const selected=data.customers.find(c=>c.id===invoiceCustomerId);
-          if(!isNamedOneOffCustomer(selected)){
+          if(!isNamedOneOffCustomer(selected) || normalizeOneOffBuyerName(selected.name)!==normalizeOneOffBuyerName(invoiceBuyerName)){
             restoreDataInPlace(previousData); showToast('حساب انتخاب‌شده دیگر معتبر نیست'); btn.disabled=false; return;
           }
-        }else{
+        }else if(namedOneOffMatches(invoiceBuyerName).length){ restoreDataInPlace(previousData); showToast('حساب بالقوه هم‌نام موجود است؛ همان را انتخاب کنید'); btn.disabled=false; return; }
+        else{
           const namedCustomer={id:uid(),name:String(invoiceBuyerName).trim(),ownerName:'',phone:'',address:'',region:'',route:'',note:'',openingBalance:0,visits:[],active:true,oneOff:true,oneOffType:'named',conversionEventSeq:0,conversionDeferredAtEventSeq:null};
           data.customers.push(namedCustomer);
           invoiceCustomerId=namedCustomer.id;

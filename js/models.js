@@ -88,8 +88,10 @@ function oneOffValidInvoiceCount(customerId, src){
   var invoices = (src && src.invoices) || (typeof data !== 'undefined' && data.invoices) || [];
   return invoices.filter(function(inv){ return inv && inv.customerId === customerId && isValidOneOffConversionInvoice(inv); }).length;
 }
+// حساب بالقوهٔ اسم‌دار هیچ‌جای داشبورد (فاکتور، ویزیت، اکشن، پیگیری، چک، وعده) را نشان نمی‌دهد.
+// تنها راه دیده‌شدن آن کارت «پیشنهاد تبدیل به مشتری» است (oneOffConversionEligible).
 function oneOffDashboardVisible(customer, src){
-  return !isNamedOneOffCustomer(customer) || oneOffValidInvoiceCount(customer.id, src) >= 4;
+  return !isNamedOneOffCustomer(customer);
 }
 function oneOffConversionEligible(customer, src){
   if(!isNamedOneOffCustomer(customer)) return false;
