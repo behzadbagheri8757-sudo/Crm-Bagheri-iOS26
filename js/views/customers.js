@@ -134,7 +134,10 @@
     }
     let rows = (data.customers || []).slice();
     const oneOffMode = custFilter === 'oneoff';
-    if (oneOffMode) rows = rows.filter(function(c){ return typeof isNamedOneOffCustomer === 'function' && isNamedOneOffCustomer(c); });
+    // حساب بالقوهٔ اسم‌دار در فهرست اصلی و شمارش «N مشتری» نمی‌آید؛ فقط در فیلتر بالقوه و بخش جدای انتهای فهرست.
+    const isNamedPotential = function(c){ return typeof isNamedOneOffCustomer === 'function' && isNamedOneOffCustomer(c); };
+    if (oneOffMode) rows = rows.filter(isNamedPotential);
+    else rows = rows.filter(function(c){ return !isNamedPotential(c); });
     const q = oneOffMode && typeof normalizeOneOffBuyerName === 'function'
       ? normalizeOneOffBuyerName(custQuery)
       : (custQuery || '').trim().toLowerCase();
@@ -201,6 +204,19 @@
       rows.sort(function (a, b) { return (a.c.name || '').localeCompare(b.c.name || '', 'fa'); });
     }
 
+    // بخش جدای مشتریان بالقوه: فقط در فهرست کامل، زیر فهرست اصلی، با همان جست‌وجوی نام.
+    let potentialRows = [];
+    if (!oneOffMode && custFilter === 'all') {
+      const pq = typeof normalizeOneOffBuyerName === 'function' ? normalizeOneOffBuyerName(custQuery) : String(custQuery || '').trim().toLowerCase();
+      potentialRows = (data.customers || []).filter(isNamedPotential)
+        .filter(function (c) {
+          const nm = typeof normalizeOneOffBuyerName === 'function' ? normalizeOneOffBuyerName(c.name) : String(c.name || '').toLowerCase();
+          return !pq || nm.includes(pq);
+        })
+        .map(function (c) { return { c: c, t: customerTotals(c.id, custCtx) }; })
+        .sort(function (a, b) { return (a.c.name || '').localeCompare(b.c.name || '', 'fa'); });
+    }
+
     // Presentation only: result count under the filters (reads the already-computed rows).
     const countEl = document.getElementById('customer-count');
     if (countEl) countEl.innerHTML = rows.length ? '<span class="lp-count">' + enToFaDigits(String(rows.length)) + (oneOffMode ? ' مشتری بالقوه' : ' مشتری') + '</span>' : '';
@@ -208,7 +224,7 @@
     var migrationHtml = oneOffMode && global.NamedOneOffMigrationUI
       ? global.NamedOneOffMigrationUI.renderForSearch(custQuery)
       : '';
-    if (!rows.length) {
+    if (!rows.length && !potentialRows.length) {
       listEl.innerHTML =
         '<div class="empty">' +
         (oneOffMode ? (q ? 'برای این نام مشتری بالقوه‌ای پیدا نشد.' : 'برای مشاهده سوابق مشتریان بالقوه، نام شخص را جست‌وجو کنید.') : ((data.customers || []).length
@@ -218,8 +234,7 @@
       return;
     }
 
-    listEl.innerHTML = rows
-      .map(function (x) {
+    const renderRow = function (x) {
         const c = x.c;
         const t = x.t;
         const word = balanceStatusWord(t.balance);
@@ -249,8 +264,8 @@
         });
         const isPotentialCustomer = typeof isNamedOneOffCustomer === 'function' && isNamedOneOffCustomer(c);
         const badgeHtml = isPotentialCustomer
-          ? '<span class="customer-row-status badge tone-potential">بالقوه</span>'
-          : (!oneOffMode && badge
+          ? ''
+          : (badge
             ? '<span class="customer-row-status badge tone-' + badge.tone + '">' + esc(badge.label) + '</span>'
             : '');
 
@@ -260,11 +275,11 @@
         const daysText = Number.isFinite(days)
           ? ('آخرین خرید: ' + Math.max(0, Math.round(days)) + ' روز پیش')
           : 'هنوز خریدی ثبت نشده';
-        const oneOffInvoiceCount = oneOffMode
+        const oneOffInvoiceCount = isPotentialCustomer
           ? (typeof oneOffValidInvoiceCount === 'function' ? oneOffValidInvoiceCount(c.id, data) : customerInvoices(c.id, custCtx).filter(function(inv){ return typeof isValidOneOffConversionInvoice === 'function' ? isValidOneOffConversionInvoice(inv) : !!(inv && inv.id && !inv.deletedAt && !inv.isDeleted && inv.deleted !== true && !inv.voidedAt && !inv.isVoided && inv.voided !== true && inv.cancelled !== true && !inv.isDraft && inv.type !== 'return' && inv.kind !== 'return' && inv.isReturn !== true && !['draft','deleted','void','voided','cancelled','canceled','aborted','return'].includes(String(inv.status||'').toLowerCase())); }).length)
           : 0;
-        const oneOffPaymentCount = oneOffMode ? customerPayments(c.id, custCtx).length : 0;
-        const metaText = oneOffMode
+        const oneOffPaymentCount = isPotentialCustomer ? customerPayments(c.id, custCtx).length : 0;
+        const metaText = isPotentialCustomer
           ? (enToFaDigits(String(oneOffInvoiceCount)) + ' فاکتور معتبر · ' + enToFaDigits(String(oneOffPaymentCount)) + ' پرداخت')
           : daysText;
         const watchTitle = watchCount > 0 ? 'هشدار فعال: ' + watchCount + ' مورد' : '';
@@ -279,7 +294,7 @@
           '<span class="customer-row-main">' +
           '<span class="customer-row-title-line">' +
           '<span class="customer-row-name tx-row-title">' + esc(c.name) + '</span>' +
-          (oneOffMode ? '' : customerSparklineHtml(c.id, custCtx)) +
+          (isPotentialCustomer ? '' : customerSparklineHtml(c.id, custCtx)) +
           '</span>' +
           '<span class="customer-row-meta-line">' +
           badgeHtml +
@@ -298,8 +313,11 @@
           '<span role="button" tabindex="0" class="customer-row-detail-hitarea" data-customer-detail="' + esc(c.id) + '" aria-label="مشاهده جزئیات مشتری" title="مشاهده جزئیات مشتری"></span>' +
           '</a>'
         );
-      })
-      .join('') + migrationHtml;
+      };
+    const potentialHtml = potentialRows.length
+      ? ('<div class="customer-potential-section" aria-label="مشتریان بالقوه"><div class="customer-potential-head">مشتریان بالقوه · ' + enToFaDigits(String(potentialRows.length)) + '</div>' + potentialRows.map(renderRow).join('') + '</div>')
+      : '';
+    listEl.innerHTML = rows.map(renderRow).join('') + potentialHtml + migrationHtml;
   }
 
   // برگهٔ موقعیت مشترک (منطقه ← مسیر ← محله) — همان مغازه‌های بالقوه
@@ -331,7 +349,6 @@
     root.innerHTML =
       '<div class="lp-search-row"><div class="field lp-search"><input id="customer-search" placeholder="' + (custFilter === 'oneoff' ? 'جستجوی نام مشتری بالقوه…' : 'جستجوی نام، آدرس، تلفن، منطقه و…') + '" value="' + esc(custQuery) + '" autocomplete="off"></div>' +
       '<button type="button" class="lp-filter-btn" id="customer-filter" aria-label="فیلتر منطقه"></button></div>' +
-      '<div class="btn-row" style="margin:8px 0;"><button type="button" class="btn small secondary" data-export-all-customers>دریافت پرونده تحلیلی تمام مشتریان</button></div>' +
       '<div class="chip-row segmented-control" id="customer-chips">' + chip('all','همه') + chip('debt','بدهکار') + chip('settled','تسویه') + chip('credit','بستانکار') + chip('oneoff','مشتری بالقوه') + '</div>' +
       '<div class="lp-summary-row">' +
       '<div id="customer-count" class="lp-summary"></div>' +
