@@ -1318,8 +1318,8 @@ function openAddCheck(cid){
     <div class="field"><label>شناسه صیادی (۱۶ رقم)</label><input id="f-check-sayad" inputmode="numeric" maxlength="16" autocomplete="off"></div>
     <div class="field"><label>بانک صادرکننده</label><input id="f-check-bank" autocomplete="off"></div>
     <div class="field"><label>مبلغ (تومان)</label><input id="f-amount" type="text" inputmode="decimal"></div>
-    <div class="field"><label>تاریخ صدور</label>${shamsiDateInputHTML('f-check-issue', todayISO())}</div>
-    <div class="field"><label>تاریخ وصول</label>${shamsiDateInputHTML('f-due', todayISO())}</div>
+    <div class="field"><label>تاریخ صدور</label>${shamsiDateInputHTML('f-check-issue', todayISO(), { mode: 'calendar' })}</div>
+    <div class="field"><label>تاریخ وصول</label>${shamsiDateInputHTML('f-due', todayISO(), { mode: 'calendar' })}</div>
     <div class="field"><label>توضیحات</label><textarea id="f-check-note" rows="2"></textarea></div>
     <div class="btn-row"><button class="btn" id="save-check">ثبت</button></div>
   `, {dirtyCheck:true});
@@ -3448,16 +3448,16 @@ function openInvoiceForm(cid, editInv, opts){
               <label for="f-check">مبلغ چک</label>
               <input id="f-check" type="text" inputmode="decimal" value="${payInputText(checkAmount)}" placeholder="مبلغ چک را وارد کنید">
               <!-- تاریخ سررسید قبل از دکمهٔ ثبت می‌آید تا کاربر قبل از ثبت به آن برسد -->
-              <div class="inv-payment-check-due" id="check-due-wrap" style="display:${checkAmount>0?'block':'none'};">
-                <label for="f-check-due">تاریخ سررسید چک</label>
-                ${shamsiDateInputHTML('f-check-due', checkDue)}
+              <div class="inv-payment-check-due" id="check-due-wrap">
+                <label for="f-check-due">تاریخ وصول / سررسید چک</label>
+                ${shamsiDateInputHTML('f-check-due', checkDue, { mode: 'calendar' })}
               </div>
               <div class="inv-check-details">
                 <label for="f-check-series">شماره سری</label><input id="f-check-series" type="text" value="${esc(checkMeta.checkSeries)}" autocomplete="off">
                 <label for="f-check-serial">شماره سریال</label><input id="f-check-serial" type="text" inputmode="numeric" value="${esc(checkMeta.checkNumber)}" autocomplete="off">
                 <label for="f-check-sayad">شناسه صیادی (۱۶ رقم)</label><input id="f-check-sayad" type="text" inputmode="numeric" maxlength="16" value="${esc(checkMeta.sayadId)}" autocomplete="off">
                 <label for="f-check-bank">بانک صادرکننده</label><input id="f-check-bank" type="text" value="${esc(checkMeta.bankName)}" autocomplete="off">
-                <label for="f-check-issue">تاریخ صدور</label>${shamsiDateInputHTML('f-check-issue', checkMeta.issueDate)}
+                <label for="f-check-issue">تاریخ صدور</label>${shamsiDateInputHTML('f-check-issue', checkMeta.issueDate, { mode: 'calendar' })}
                 <label for="f-check-note">توضیحات</label><textarea id="f-check-note" rows="2">${esc(checkMeta.note)}</textarea>
               </div>
               <button type="button" class="inv-payment-confirm" data-payment-confirm="check">ثبت دریافت چک</button>
@@ -3908,8 +3908,6 @@ function openProductDrop(idx){
             const dueVisible = panel.querySelector('.shamsi-date-field');
             const jDue = (typeof isoToJalali === 'function') ? isoToJalali(desiredDue) : null;
             if(dueVisible && jDue) dueVisible.value = enToFaDigits(jDue[0] + '/' + jDue[1] + '/' + jDue[2]);
-            const dueWrap = panel.querySelector('#check-due-wrap');
-            if(dueWrap && input && parseFloat(faToEnDigits(input.value))>0) dueWrap.style.display = 'block';
           }
         }
       });
@@ -3956,10 +3954,6 @@ function openProductDrop(idx){
             }
             try { el.setSelectionRange(pos, pos); } catch(_e2){}
           }
-        }
-        if(method==='check'){
-          const dueWrap = document.getElementById('check-due-wrap');
-          if(dueWrap) dueWrap.style.display = v>0 ? 'block' : 'none';
         }
       });
     });
@@ -4042,10 +4036,11 @@ function openProductDrop(idx){
       dueDateEl.addEventListener('change', syncDueDate);
     }
     const checkDueEl = document.getElementById('f-check-due');
-    if(checkDueEl) checkDueEl.addEventListener('input', e=>{
-      pendingPayment.checkDue = e.target.value;
-      checkDue = e.target.value || todayISO();
-    });
+    if(checkDueEl) {
+      const syncCheckDue = e=>{ pendingPayment.checkDue = e.target.value; checkDue = e.target.value || todayISO(); };
+      checkDueEl.addEventListener('input', syncCheckDue);
+      checkDueEl.addEventListener('change', syncCheckDue);
+    }
     document.getElementById('f-discount').addEventListener('input', e=>{
       let v = parseFloat(faToEnDigits(e.target.value))||0;
       if(discountType==='percent') v = Math.min(100, Math.max(0, v));
