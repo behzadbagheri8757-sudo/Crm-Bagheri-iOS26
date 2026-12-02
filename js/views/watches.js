@@ -187,7 +187,7 @@
     if (typeof data === 'undefined' || !Array.isArray(data.checks)) return ids;
     var todayMs = new Date(todayISO() + 'T00:00:00').getTime();
     data.checks.forEach(function (ch) {
-      if (!ch || ch.status === 'cleared' || !ch.dueDate || !ch.customerId) return;
+      if (!ch || ch.status === 'cleared' || ch.status === 'bounced' || !ch.dueDate || !ch.customerId) return;
       var dueMs = new Date(String(ch.dueDate).slice(0, 10) + 'T00:00:00').getTime();
       if (!isFinite(dueMs)) return;
       if (Math.round((dueMs - todayMs) / 86400000) <= 3) ids[ch.customerId] = true;

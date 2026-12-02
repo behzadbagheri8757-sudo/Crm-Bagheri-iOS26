@@ -746,18 +746,9 @@
     // HTML overlays are positioned from the RIGHT edge (RTL page).
     const lastRight = (100 - px(n - 1)).toFixed(2);
 
-    // محور مبلغ سمت چپ: سه خط راهنما (بالا، وسط، صفر) دقیقاً روی خطوط شبکهٔ نمودار.
-    const axisDiv = max >= 1e9 ? 1e9 : (max >= 1e6 ? 1e6 : 1);
-    const axisUnit = axisDiv === 1e9 ? 'میلیارد تومان' : (axisDiv === 1e6 ? 'میلیون تومان' : 'تومان');
-    const tickLabel = function (v) { return v <= 0 ? faNum(0) : faNum(v / axisDiv, 1); };
-    const yAxisHtml = '<div class="rp-yaxis" aria-hidden="true">' +
-      '<span style="top:' + Y0 + '%">' + tickLabel(max) + '</span>' +
-      '<span style="top:' + ((Y0 + Y1) / 2) + '%">' + tickLabel(max / 2) + '</span>' +
-      '<span style="top:' + Y1 + '%">' + tickLabel(0) + '</span></div>';
-
     return (
       '<section class="rp-card rp-trend" aria-label="روند فروش بر اساس مبلغ فاکتورها">' +
-      '<div class="rp-sec-head"><div><h3 class="rp-sec-title">روند فروش</h3><div class="rp-chart-hint">مبلغ فاکتورها در هر روز · محور: ' + axisUnit + '</div></div>' +
+      '<div class="rp-sec-head"><div><h3 class="rp-sec-title">روند فروش</h3><div class="rp-chart-hint">مبلغ فاکتورها در هر روز</div></div>' +
       (prevLine
         ? '<span class="rp-legend"><i class="rp-legend-cur"></i>الان<i class="rp-legend-prev"></i>' + trend.prevLabel + '</span>'
         : '') +
@@ -767,7 +758,7 @@
       '</span><span class="rp-readout-val">' +
       fullToman(last.value) +
       '</span></div>' +
-      '<div class="rp-chart-wrap">' + yAxisHtml + '<div class="rp-chart" id="rp-chart" role="group" tabindex="0" aria-label="نمودار تعاملی روند فروش. برای جابه‌جایی بین روزها از کلیدهای جهت‌دار استفاده کنید." aria-controls="rp-readout">' +
+      '<div class="rp-chart" id="rp-chart" role="group" tabindex="0" aria-label="نمودار تعاملی روند فروش. برای جابه‌جایی بین روزها از کلیدهای جهت‌دار استفاده کنید." aria-controls="rp-readout">' +
       '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
       '<defs><linearGradient id="rp-fade" x1="0" y1="0" x2="0" y2="1">' +
       '<stop offset="0" class="rp-fade-top"/><stop offset="1" class="rp-fade-bottom"/>' +
@@ -782,9 +773,9 @@
       prevLine +
       '<path class="rp-line" d="' + line + '" vector-effect="non-scaling-stroke"/>' +
       '</svg>' +
+      '<span class="rp-ylab" style="top:' + Y0 + '%">' + compact(max) + '</span>' +
       '<span class="rp-guide" id="rp-guide" style="right:' + lastRight + '%"></span>' +
       '<span class="rp-dot" id="rp-dot" style="right:' + lastRight + '%;top:' + py(last.value || 0).toFixed(2) + '%"></span>' +
-      '</div>' +
       '</div>' +
       '<div class="rp-axis">' + axis + '</div>' +
       '</section>'
