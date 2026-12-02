@@ -695,8 +695,8 @@
     openSheet(`
       <h3>ویرایش مشخصات چک</h3>
       <div class="field"><label>مبلغ (تومان)</label><input id="f-amount" type="text" inputmode="decimal" value="${checkFace(p) || ''}"></div>
-      <div class="field"><label>تاریخ صدور</label>${shamsiDateInputHTML('f-date', p.issueDate || p.date || todayISO())}</div>
-      <div class="field"><label>تاریخ سررسید</label>${shamsiDateInputHTML('f-due', p.dueDate || todayISO())}</div>
+      <div class="field"><label>تاریخ صدور</label>${shamsiDateInputHTML('f-date', p.issueDate || p.date || todayISO(), { mode: 'calendar' })}</div>
+      <div class="field"><label>تاریخ سررسید</label>${shamsiDateInputHTML('f-due', p.dueDate || todayISO(), { mode: 'calendar' })}</div>
       <div class="field"><label>شماره سری</label><input id="f-check-series" value="${esc(p.checkSeries || '')}"></div>
       <div class="field"><label>شماره سریال</label><input id="f-check-num" inputmode="numeric" value="${esc(p.serialNumber || p.checkNumber || '')}"></div>
       <div class="field"><label>شناسه صیادی (۱۶ رقم)</label><input id="f-sayad" inputmode="numeric" maxlength="16" value="${esc(p.sayadId || '')}"></div>
@@ -1005,9 +1005,9 @@
         </select>
       </div>
       <div class="field"><label>مبلغ (تومان)</label><input id="f-amount" type="text" inputmode="decimal"></div>
-      <div class="field"><label>تاریخ پرداخت / صدور</label>${shamsiDateInputHTML('f-date', todayISO())}</div>
+      <div class="field"><label>تاریخ پرداخت / صدور</label>${shamsiDateInputHTML('f-date', todayISO(), { mode: 'calendar' })}</div>
       <div id="check-fields" style="display:none;">
-        <div class="field"><label>تاریخ سررسید / وصول</label>${shamsiDateInputHTML('f-due', todayISO())}</div>
+        <div class="field"><label>تاریخ سررسید / وصول</label>${shamsiDateInputHTML('f-due', todayISO(), { mode: 'calendar' })}</div>
         <div class="field"><label>شماره سری</label><input id="f-check-series"></div>
         <div class="field"><label>شماره سریال</label><input id="f-check-num" inputmode="numeric"></div>
         <div class="field"><label>شناسه صیادی (۱۶ رقم)</label><input id="f-sayad" inputmode="numeric" maxlength="16"></div>
