@@ -1755,12 +1755,22 @@ window.BagheriPresent = (function () {
       });
     } catch (e4) { sigByPid = Object.create(null); }
 
+    var fuInputs = null;
+    try { fuInputs = followUpInputsFor(cid); } catch (eFu) { fuInputs = null; }
     return function (pid) {
       var lines = [];
       var of = offers[pid];
+      var fu = productFollowUpFor(cid, pid, fuInputs);
+      // Review-day state comes from the hold itself (visit answer or ACK), not from the last offer alone.
+      if (fu.status === 'due') lines.push({ t: 'موعد بررسی مجدد موجودی رسیده', tone: 'warn' });
+      else if (fu.status === 'cooldown') lines.push({ t: 'موجودی داشت · بررسی مجدد ' + faDate(fu.dueDate), tone: 'info' });
       if (of) {
         var when = relDays(of.date);
-        if (of.reaction === 'rejected') {
+        var stockCovered = of.reaction === 'rejected' && of.reason === 'still_stock' &&
+          (fu.status === 'cleared_by_purchase' || fu.status === 'cooldown' || fu.status === 'due');
+        if (stockCovered) {
+          // the stock line is replaced by the follow-up line above (or dropped after a purchase)
+        } else if (of.reaction === 'rejected') {
           if (of.reason === 'still_stock' && of.stockSource) {
             lines.push({ t: stockShort(of.stockSource) + (when ? ' · ' + when : ''), tone: 'warn' });
           } else if (of.reason === 'still_stock') {
@@ -1842,6 +1852,55 @@ window.BagheriPresent = (function () {
     lastPurchaseMap: lastPurchaseMap, lastOfferMap: lastOfferMap, productPurchaseCycle: productPurchaseCycle
   };
 })();
+
+/* ---------- product follow-up after «موجودی دارم» (spec §3.3–3.5) ----------
+   Product-level review day only. Never touches visit.nextVisitDate. Read-only inputs. */
+function localDayStr(d){
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+// A review day is accepted only as a real calendar date strictly after today (local).
+function validProductFollowUpDate(s){
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  if (s <= localDayStr(new Date())) return false;
+  const d = new Date(s + 'T00:00:00');
+  return !isNaN(d.getTime()) && localDayStr(d) === s;
+}
+function followUpInputsFor(cid){
+  const c = (data.customers || []).find(function (x) { return x && x.id === cid; });
+  return {
+    customerId: cid,
+    visits: c && Array.isArray(c.visits) ? c.visits : [],
+    acks: typeof exportAcks === 'function' ? (exportAcks() || []) : [],
+    invoices: (data.invoices || []).filter(function (inv) { return inv && inv.customerId === cid; }),
+    asOfDate: localDayStr(new Date())
+  };
+}
+function productFollowUpFor(cid, pid, inputs){
+  if (typeof getProductFollowUpState !== 'function') return { status: 'unknown', dueDate: null };
+  return getProductFollowUpState(Object.assign({}, inputs || followUpInputsFor(cid), { productId: pid }));
+}
+// Issue 6: one validation path for the custom review day (used on change, on submit and by tests).
+function readStockFollowUpDay(raw){
+  const v = String(raw == null ? '' : raw).trim();
+  if (!v) return { ok: false, reason: 'empty' };
+  if (!validProductFollowUpDate(v)) return { ok: false, reason: 'invalid' };
+  return { ok: true, day: v };
+}
+// Issue 3: what the submit path does while the review-day step is open.
+// 'proceed' = nothing pending; 'commit' = store the chosen day; 'block' = stop the save and show message.
+// auto=true (non-user save) never shows a toast and never commits a guess.
+function decideStockFollowUpSubmit(step, custom, raw, auto){
+  if (step !== 'stockFollowUp') return { action: 'proceed' };
+  if (!custom) {
+    return auto ? { action: 'proceed' } : { action: 'block', message: 'گزینه بررسی مجدد را انتخاب کنید' };
+  }
+  const r = readStockFollowUpDay(raw);
+  if (r.ok) return { action: 'commit', day: r.day };
+  if (auto) return { action: 'proceed' };
+  return { action: 'block', message: r.reason === 'empty' ? 'تاریخ بررسی مجدد را انتخاب کنید' : 'تاریخ بررسی مجدد باید از امروز به بعد باشد' };
+}
+function tomorrowDayStr(){ const d = new Date(); d.setDate(d.getDate() + 1); return localDayStr(d); }
+function dayOffsetStr(n){ const d = new Date(); d.setDate(d.getDate() + n); return localDayStr(d); }
 
 function openAddVisit(cid){
   const KIND_CHIPS = [
@@ -2137,12 +2196,13 @@ function openAddVisit(cid){
     }).map(function (op) {
       // Data integrity: strip stockSource unless still_stock
       if (op.reaction === 'rejected' && op.rejectionReason === 'still_stock') {
-        return {
+        const fuDay = validProductFollowUpDate(op.productFollowUpDate) ? { productFollowUpDate: op.productFollowUpDate } : {};
+        return Object.assign({
           productId: op.productId,
           reaction: 'rejected',
           rejectionReason: 'still_stock',
           stockSource: op.stockSource,
-        };
+        }, fuDay);
       }
       if (op.reaction === 'rejected') {
         return {
@@ -2194,8 +2254,11 @@ function openAddVisit(cid){
       if (dd) return dd;
       return (b.offeredCount || 0) - (a.offeredCount || 0);
     }).forEach(function (st) { push(st.productId, false); });
-    return out;
+    // Products on cooldown after «موجودی دارم» drop below the normal ones; they stay selectable.
+    const isCool = function (c) { return productFollowUpFor(cid, c.id, visitFuInputs).status === 'cooldown'; };
+    return out.filter(function (c) { return !isCool(c); }).concat(out.filter(isCool));
   }
+  const visitFuInputs = followUpInputsFor(cid);
   const customerProductCandidates = buildCustomerProductCandidates();
 
   function optBtn(group, value, label, selected){
@@ -2212,6 +2275,7 @@ function openAddVisit(cid){
     if (op.rejectionReason === 'still_stock' && op.stockSource) {
       const sl = STOCK_SOURCE_CHIPS.find(function (c) { return c.value === op.stockSource; });
       if (sl) t += ' (' + sl.label + ')';
+      if (op.productFollowUpDate) t += ' · بررسی ' + faDate(op.productFollowUpDate);
     }
     return { text: t, tone: 'danger' };
   }
@@ -2240,6 +2304,11 @@ function openAddVisit(cid){
   }
   function productRowHtml(pid, meta){
     const op = currentOffer(pid);
+    if (!op) {
+      const fuRow = productFollowUpFor(cid, pid, visitFuInputs);
+      if (fuRow.status === 'due') meta = 'موعد بررسی مجدد موجودی';
+      else if (fuRow.status === 'cooldown') meta = 'موجودی داشت · بررسی ' + faDate(fuRow.dueDate);
+    }
     const sum = op ? offerSummary(op) : null;
     const cycleBadge = !op ? purchaseCycleBadge(pid) : '';
     const rowClass = 'vp-row-main' + (cycleBadge ? ' has-cycle' : '');
@@ -2360,6 +2429,25 @@ function openAddVisit(cid){
           }).join('') + '</div>' +
           footerBack('rejectReason') +
         '</div>';
+    } else if (step === 'stockFollowUp') {
+      const fuOpts = [
+        { value: '7', label: '۷ روز دیگر' },
+        { value: '14', label: '۱۴ روز دیگر' },
+        { value: '21', label: '۲۱ روز دیگر' },
+        { value: 'custom', label: 'تاریخ دلخواه' },
+        { value: 'none', label: 'بدون تاریخ' }
+      ];
+      html =
+        '<div class="visit-card visit-card-enter" data-visit-step="stockFollowUp">' +
+          '<div class="q-title">کی دوباره بررسی شود؟ <span class="sub" style="display:inline;font-weight:400;">(' + pname + ')</span></div>' +
+          '<div class="vp-opts is-2col">' + fuOpts.map(function (o) {
+            return optBtn('stockFollowUp', o.value, o.label, false);
+          }).join('') + '</div>' +
+          (state.stockFollowUpCustom
+            ? '<div class="vp-sub"><input type="date" class="vp-fu-date" data-vp-fu-date min="' + esc(tomorrowDayStr()) + '" aria-label="تاریخ بررسی مجدد"></div>'
+            : '') +
+          footerBack('stockSource') +
+        '</div>';
     }
 
     stage.innerHTML = html;
@@ -2372,8 +2460,38 @@ function openAddVisit(cid){
     if (sheetEl) sheetEl.dataset.dirty = '1';
   }
 
+  // Submit path: a typed-but-unchanged custom date (no change event yet) is validated and committed here.
+  // Invalid/empty -> nothing is committed, the step stays open and the seller is asked to choose again.
+  function flushStockFollowUpInput(auto){
+    const inp = stage ? stage.querySelector('[data-vp-fu-date]') : null;
+    const d = decideStockFollowUpSubmit(state.step, !!state.stockFollowUpCustom, inp ? inp.value : '', !!auto);
+    if (d.action === 'block') { showToast(d.message); return false; }
+    if (d.action === 'commit') commitStockFollowUp(d.day);
+    return true;
+  }
+  function commitStockFollowUp(day){
+    const src = state.pendingStockSource;
+    if (
+      state.pendingProductId &&
+      state.pendingReaction === 'rejected' &&
+      state.pendingRejectionReason === 'still_stock' &&
+      (src === 'ours' || src === 'competitor' || src === 'unknown')
+    ) {
+      const entry = { productId: state.pendingProductId, reaction: 'rejected', rejectionReason: 'still_stock', stockSource: src };
+      if (day && validProductFollowUpDate(day)) entry.productFollowUpDate = day;
+      commitOffer(entry);
+    }
+    state.pendingStockSource = null;
+    state.stockFollowUpCustom = false;
+    backToList();
+  }
   function bindStageChips(){
     if (!stage) return;
+    stage.querySelectorAll('[data-vp-fu-date]').forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        if (validProductFollowUpDate(inp.value)) commitStockFollowUp(inp.value);
+      });
+    });
     stage.querySelectorAll('.visit-stage-back').forEach(function (btn) {
       btn.addEventListener('click', function () {
         const next = btn.getAttribute('data-back-step');
@@ -2518,6 +2636,13 @@ function openAddVisit(cid){
           backToList();
           return;
         }
+        if (group === 'stockFollowUp') {
+          if (value === 'custom') { state.stockFollowUpCustom = true; renderStage(); return; }
+          if (value === 'none') { commitStockFollowUp(null); return; }
+          const days = Number(value);
+          commitStockFollowUp(days > 0 ? dayOffsetStr(days) : null);
+          return;
+        }
         if (group === 'stockSource') {
           if (
             state.pendingProductId &&
@@ -2525,12 +2650,11 @@ function openAddVisit(cid){
             state.pendingRejectionReason === 'still_stock' &&
             (value === 'ours' || value === 'competitor' || value === 'unknown')
           ) {
-            commitOffer({
-              productId: state.pendingProductId,
-              reaction: 'rejected',
-              rejectionReason: 'still_stock',
-              stockSource: value,
-            });
+            state.pendingStockSource = value;
+            state.stockFollowUpCustom = false;
+            state.step = 'stockFollowUp';
+            renderStage();
+            return;
           }
           backToList();
           return;
@@ -2540,6 +2664,7 @@ function openAddVisit(cid){
   }
 
   async function persistVisit(auto){
+    if (!flushStockFollowUpInput(auto)) return false;
     {
       const customWrap = document.getElementById('closed-next-custom');
       const customSelected = !!(customWrap && customWrap.style.display !== 'none');
@@ -2603,6 +2728,7 @@ function openAddVisit(cid){
             productId: op.productId,
             decision: op.rejectionReason,
             stockSource: op.stockSource || null,
+            followUpDate: op.productFollowUpDate || null,
             source: 'visit',
             sourceId: visit.id,
             sourceContext: { visitDate: visit.date, visitTime: visit.time, stockSource: op.stockSource || null },
