@@ -1240,10 +1240,7 @@ html .vp-qty-input:focus{outline:2px solid var(--vg-color-primary);outline-offse
 #main .rp-trend { margin-top: 22px; padding-top: 16px; }
 #main .rp-trend > .rp-sec-head { position: static; top: auto; inset-inline: auto; min-height: 0; margin: 0 0 12px; align-items: flex-start; background: none; }
 #main .rp-trend > .rp-sec-head .rp-legend { white-space: nowrap; margin-top: 4px; }
-/* مقادیر مشترک محور و نمودار: ارتفاع و عرض ستون محور در یک جا تعریف می‌شوند. */
-#main .rp-trend { --rp-chart-h: 150px; --rp-axis-w: 44px; --rp-axis-gap: 6px; }
-#main .rp-trend .rp-chart-wrap { display: grid; grid-template-columns: var(--rp-axis-w) minmax(0, 1fr); column-gap: var(--rp-axis-gap); direction: ltr; align-items: stretch; }
-#main .rp-trend .rp-chart { height: var(--rp-chart-h); }
-#main .rp-trend .rp-axis { padding-left: calc(var(--rp-axis-w) + var(--rp-axis-gap)); }
-.rp-yaxis { position: relative; height: var(--rp-chart-h); direction: ltr; }
+#main .rp-trend .rp-chart-wrap { display: grid; grid-template-columns: 46px minmax(0, 1fr); column-gap: 6px; direction: ltr; align-items: stretch; }
+#main .rp-trend .rp-axis { padding-left: 52px; }
+.rp-yaxis { position: relative; height: 150px; direction: ltr; }
 .rp-yaxis span { position: absolute; right: 0; transform: translateY(-50%); font-size: 10px; line-height: 1; color: var(--vg-color-text-muted); white-space: nowrap; direction: ltr; font-variant-numeric: tabular-nums; }
