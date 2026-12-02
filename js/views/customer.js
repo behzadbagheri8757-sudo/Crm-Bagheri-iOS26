@@ -977,7 +977,7 @@
               st.cls +
               '">' +
               st.label +
-              '</span></span>' + (ch.note ? '<span class="sub">' + esc(ch.note) + '</span>' : '') + '</span>' +
+              '</span></span></span>' +
               '<span class="filler"></span>' +
               '<span class="amount">' +
               toman(inv.total) +
