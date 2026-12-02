@@ -110,9 +110,30 @@
     return 'neutral';
   }
 
+  // Strict local calendar day 'YYYY-MM-DD' (the product follow-up contract). Anything else -> null.
+  function _validDay(s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+    var d = new Date(s + 'T00:00:00');
+    if (isNaN(d.getTime()) || d.getFullYear() !== +s.slice(0, 4) || d.getMonth() + 1 !== +s.slice(5, 7) || d.getDate() !== +s.slice(8, 10)) return null;
+    return s;
+  }
+  // still_stock review day: a valid calendar day strictly after the answer. Past/invalid -> null (fallback).
+  function _futureDay(s, createdAtISO) {
+    var v = _validDay(s);
+    if (!v) return null;
+    // compare calendar days, not instants: the review day must be strictly after the answer's day
+    var base = _parseISO(createdAtISO) || new Date();
+    return (v > localDayString(base)) ? v : null;
+  }
+  function localDayString(d) {
+    d = d instanceof Date ? d : new Date(d);
+    if (isNaN(d.getTime())) return null;
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
   function computeAckExpiresAt(decision, createdAtISO, followUpDate) {
     var base = _parseISO(createdAtISO) || new Date();
-    if (decision === 'follow_up_later') {
+    if (decision === 'follow_up_later' || decision === 'still_stock') {
       var f = _parseISO(followUpDate);
       if (f && f.getTime() > base.getTime()) return f.toISOString();
     }
@@ -437,7 +458,8 @@
       var isMain = (stockSource === 'competitor') ? _isMainProduct(params.customerId, familyId) : null;
 
       var createdAt = params.createdAt ? (_parseISO(params.createdAt) || new Date()).toISOString() : _nowISO();
-      var followUpDate = decision === 'follow_up_later' ? (params.followUpDate || null) : null;
+      var followUpDate = decision === 'follow_up_later' ? (params.followUpDate || null)
+        : (decision === 'still_stock' ? _futureDay(params.followUpDate, createdAt) : null);
 
       var ack = {
         id: _uid(),
@@ -854,6 +876,135 @@
     });
   }
 
+  /* ---------- product follow-up state (pure, read-only; spec §3.4) ----------
+     Answers one question: after a product was answered «موجودی دارم» with an explicit review day,
+     is that product on cooldown, due, cleared by a later purchase, or without an active hold?
+     Reads only what the caller passes in; never writes. Any error -> 'unknown' (fail-open).
+     Only an explicit future followUpDate creates cooldown/due; a hold without a date keeps the
+     existing behaviour (no_active_hold), so the visit's nextVisitDate is never consulted. */
+  // Canonical event time (issue 3): one parser for visit and ACK events.
+  // Visit: date 'YYYY-MM-DD' + time 'H:MM' or 'HH:MM' (local). ACK: ISO createdAt (local).
+  // Returns { ms, day } or null when malformed. Malformed => caller treats the state as unknown.
+  function _visitEventTime(dateStr, timeStr) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr == null ? '' : dateStr));
+    var t = /^(\d{1,2}):(\d{2})$/.exec(String(timeStr == null ? '' : timeStr));
+    if (!m || !t) return null;
+    var y = +m[1], mo = +m[2], dd = +m[3], h = +t[1], mi = +t[2];
+    if (mo < 1 || mo > 12 || dd < 1 || dd > 31 || h > 23 || mi > 59) return null;
+    var d = new Date(y, mo - 1, dd, h, mi, 0, 0);
+    if (isNaN(d.getTime()) || d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== dd) return null;
+    return { ms: d.getTime(), day: localDayString(d) };
+  }
+  function _ackEventTime(createdAtISO) {
+    var d = _parseISO(createdAtISO);
+    if (!d || !(createdAtISO && typeof createdAtISO === 'string' && createdAtISO.indexOf('T') > 0)) return null;
+    return { ms: d.getTime(), day: localDayString(d) };
+  }
+
+  /* ---------- product follow-up state (pure, read-only; spec §3.4) ----------
+     Answers one question: after a product was answered «موجودی دارم» with an explicit review day,
+     is that product on cooldown, due, cleared by a later purchase, or without an active hold?
+     Reads only what the caller passes in; never writes. Any error -> 'unknown' (fail-open).
+     Only an explicit future followUpDate creates cooldown/due; a hold without a date keeps the
+     existing behaviour (no_active_hold), so the visit's nextVisitDate is never consulted.
+
+     Rules added in review:
+     - events and invoices dated after asOfDate are ignored (never latest, never a purchase);
+     - a visit whose ACK was reversed is ignored too (same visit id + same product);
+     - ordering is numeric (ms), not string;
+     - a malformed time/date on an event of THIS product -> unknown (no guessing);
+     - invoices only carry a day: a same-day invoice cannot be ordered against the answer, so it
+       does NOT clear the hold. Only an invoice with a precise timestamp can clear a same-day hold. */
+  function getProductFollowUpState(input) {
+    try {
+      input = input || {};
+      var asOf = _validDay(input.asOfDate);
+      var pid = input.productId;
+      if (!asOf || pid == null || pid === '') return { status: 'unknown', dueDate: null, holdAt: null };
+      var fam = _familyOf(pid);
+      var sameProduct = function (x) {
+        if (x == null || x === '') return false;
+        if (String(x) === String(pid)) return true;
+        var f = _familyOf(x);
+        return !!(fam && f && String(f) === String(fam));
+      };
+      var malformed = 0;
+
+      // Visit ids whose ACK was reversed for this product: that visit no longer holds the product.
+      var reversedVisitIds = {};
+      (Array.isArray(input.acks) ? input.acks : []).forEach(function (a) {
+        if (!a || !a.reversedAt || a.source !== 'visit' || a.sourceId == null) return;
+        if (String(a.customerId) !== String(input.customerId) || a.scope === 'account') return;
+        if (!sameProduct((a.productId != null && a.productId !== '') ? a.productId : a.familyId)) return;
+        reversedVisitIds[String(a.sourceId)] = true;
+      });
+
+      var events = [];
+      (Array.isArray(input.visits) ? input.visits : []).forEach(function (v) {
+        if (!v || !Array.isArray(v.offeredProducts)) return;
+        v.offeredProducts.forEach(function (op) {
+          if (!op || !sameProduct(op.productId)) return;
+          if (v.id != null && reversedVisitIds[String(v.id)]) return;
+          var when = _visitEventTime(v.date, v.time);
+          if (!when) { malformed++; return; }                // skipped; never hides a valid event
+          if (when.day > asOf) return;                      // future visit: not latest yet
+          events.push({
+            ms: when.ms, day: when.day, rank: 0,
+            hold: op.reaction === 'rejected' && op.rejectionReason === 'still_stock',
+            followUpDate: _validDay(op.productFollowUpDate)
+          });
+        });
+      });
+      (Array.isArray(input.acks) ? input.acks : []).forEach(function (a) {
+        if (!a || String(a.customerId) !== String(input.customerId) || a.scope === 'account' || a.reversedAt) return;
+        if (!sameProduct((a.productId != null && a.productId !== '') ? a.productId : a.familyId)) return;
+        var when = _ackEventTime(a.createdAt);
+        if (!when) { malformed++; return; }                  // skipped; never hides a valid event
+        if (when.day > asOf) return;                        // future ACK: not latest yet
+        events.push({
+          ms: when.ms, day: when.day, rank: 1,
+          hold: a.decision === 'still_stock',
+          followUpDate: _validDay(a.followUpDate)
+        });
+      });
+      // Only when nothing valid is left for this product do we refuse to decide.
+      if (!events.length) return malformed
+        ? { status: 'unknown', dueDate: null, holdAt: null }
+        : { status: 'no_active_hold', dueDate: null, holdAt: null };
+
+      // Numeric order; on an exact tie the ACK (created after the visit save) wins.
+      events.sort(function (x, y) { return (x.ms - y.ms) || (x.rank - y.rank); });
+      var latest = events[events.length - 1];
+      if (!latest.hold) return { status: 'no_active_hold', dueDate: null, holdAt: null };
+      var holdDay = latest.day;
+
+      var bought = (Array.isArray(input.invoices) ? input.invoices : []).some(function (inv) {
+        if (!inv || String(inv.customerId) !== String(input.customerId)) return false;
+        var invDay = String(inv.date || '').slice(0, 10);
+        if (!_validDay(invDay)) return false;               // malformed invoice date: cannot prove a purchase
+        if (invDay > asOf) return false;                    // future invoice: not a purchase yet (issue 1)
+        // Calendar day decides first. createdAt (when precise) only orders invoices on the answer day.
+        if (invDay < holdDay) return false;                 // dated before the answer: never a later purchase
+        if (invDay === holdDay) {
+          var precise = inv.createdAt ? _ackEventTime(inv.createdAt) : null;
+          if (!precise || precise.ms <= latest.ms) return false;  // day-only or not after the answer
+        }
+        return (inv.items || []).some(function (it) { return it && sameProduct(it.productId) && Number(it.qty) > 0; });
+      });
+      if (bought) return { status: 'cleared_by_purchase', dueDate: latest.followUpDate, holdAt: holdDay };
+
+      // A review day that is not strictly after the answer's day is treated as "no date" (fallback).
+      if (!latest.followUpDate || latest.followUpDate <= holdDay) return { status: 'no_active_hold', dueDate: null, holdAt: holdDay };
+      return {
+        status: asOf < latest.followUpDate ? 'cooldown' : 'due',
+        dueDate: latest.followUpDate,
+        holdAt: holdDay
+      };
+    } catch (e) {
+      return { status: 'unknown', dueDate: null, holdAt: null };
+    }
+  }
+
   /* ---------- boot ---------- */
 
   _loadLS();
@@ -876,6 +1027,8 @@
   global.isAckLayerActive = isAckLayerActive;
   global.ackWatchSyncActive = ackWatchSyncActive;
   global.exportAcks = exportAcks;
+  global.getProductFollowUpState = getProductFollowUpState;
+  global.localDayString = localDayString;
   global.replaceAllAcks = replaceAllAcks;
   global._ackExportRows = _currentRows;   // test seam
   global.ackListHtml = ackListHtml;
