@@ -673,16 +673,6 @@
     });
     if (max <= 0) return '';
 
-    // سقف محور: بیشترین مقدار به نزدیک‌ترین مضرب تمیز بالاتر گرد می‌شود
-    // (۱، ۲، ۴، ۶، ۸، ۱۰ × توان ۱۰)؛ تا برچسب بالا و وسط عدد تمیز باشند و روی شبکه بیفتند.
-    function niceAxisMax(v) {
-      const exp = Math.pow(10, Math.floor(Math.log10(v)));
-      const steps = [1, 2, 4, 6, 8, 10];
-      for (let k = 0; k < steps.length; k++) { if (steps[k] * exp >= v) return steps[k] * exp; }
-      return 10 * exp;
-    }
-    max = niceAxisMax(max);
-
     const X0 = 3;
     const X1 = 97;
     const Y0 = 8;
@@ -757,8 +747,8 @@
     const lastRight = (100 - px(n - 1)).toFixed(2);
 
     // محور مبلغ سمت چپ: سه خط راهنما (بالا، وسط، صفر) دقیقاً روی خطوط شبکهٔ نمودار.
-    const axisDiv = max >= 1e9 ? 1e9 : (max >= 1e6 ? 1e6 : (max >= 1e3 ? 1e3 : 1));
-    const axisUnit = axisDiv === 1e9 ? 'میلیارد تومان' : (axisDiv === 1e6 ? 'میلیون تومان' : (axisDiv === 1e3 ? 'هزار تومان' : 'تومان'));
+    const axisDiv = max >= 1e9 ? 1e9 : (max >= 1e6 ? 1e6 : 1);
+    const axisUnit = axisDiv === 1e9 ? 'میلیارد تومان' : (axisDiv === 1e6 ? 'میلیون تومان' : 'تومان');
     const tickLabel = function (v) { return v <= 0 ? faNum(0) : faNum(v / axisDiv, 1); };
     const yAxisHtml = '<div class="rp-yaxis" aria-hidden="true">' +
       '<span style="top:' + Y0 + '%">' + tickLabel(max) + '</span>' +

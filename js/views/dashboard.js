@@ -85,6 +85,92 @@
   }
 
 
+  /* «مدیر فروش امروز» — read-only layer over the existing queue (spec §4).
+     Candidates, tiers, dedupe, order and capacity come from SalesManager; this only renders them.
+     Empty list when there is no real evidence. Capacity is a display limit, never a data deletion. */
+  function salesManagerHtml(ctx) {
+    if (typeof SalesManager === 'undefined') return '';
+    var items = [];
+    try {
+      items = (typeof calculateAllActions === 'function' ? calculateAllActions(ctx) : []) || [];
+    } catch (e) { items = []; }
+    items = items.filter(function (a) {
+      return a && (a.type === 'prospect' || dashboardVisibleCustomerById(a.customerId));
+    });
+    var res;
+    try {
+      res = SalesManager.build({
+        day: SalesManager.dayOf(new Date()),
+        engineItems: items,
+        customers: (typeof data !== 'undefined' && data.customers) || [],
+        invoices: (typeof data !== 'undefined' && data.invoices) || [],
+        acks: typeof exportAcks === 'function' ? (exportAcks() || []) : [],
+        getProductState: typeof getProductFollowUpState === 'function' ? getProductFollowUpState : null,
+        familyOf: typeof resolveFamilyId === 'function' ? function (pid) { try { return resolveFamilyId(pid); } catch (e) { return null; } } : null,
+        productName: function (pid) {
+          var p = (typeof data !== 'undefined' && data.products || []).find(function (x) { return x && x.id === pid; });
+          return p && p.name ? p.name : null;
+        }
+      });
+    } catch (e) { return ''; }
+
+    var opts = [3, 5, 10, 15, 20].map(function (n) {
+      var sel = n === res.capacity ? ' selected' : '';
+      return '<option value="' + n + '"' + sel + '>' + enToFaDigits(String(n)) + '</option>';
+    }).join('');
+    var head = '<div class="dash-sm-head" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px 6px;">' +
+      '<span class="sub" style="opacity:.85;">' + enToFaDigits(String(res.opportunities.length)) + ' از ' + enToFaDigits(String(res.eligibleCount)) + ' فرصت اقدام فروش · هشدارها و ریسک‌ها در «کارهای پیشنهادی»</span>' +
+      '<label class="sub" style="display:flex;align-items:center;gap:6px;">ظرفیت روزانه ' +
+        '<select data-sm-capacity aria-label="ظرفیت روزانه فرصت‌های عادی">' + opts + '</select></label></div>';
+
+    var body;
+    if (!res.opportunities.length) {
+      body = '<div class="empty" style="padding:18px 8px;text-align:center;">' +
+        '<div style="font-weight:600;color:var(--vg-color-text);margin-bottom:4px;">امروز فرصت معتبری برای پیگیری نداریم</div>' +
+        '<div class="sub" style="opacity:.85;">فهرست فقط از شواهد واقعی ساخته می‌شود؛ فرصت فرضی نمی‌سازیم.</div></div>';
+    } else {
+      body = res.opportunities.map(function (o) {
+        var isProspect = o.type === 'prospect';
+        var name = '—';
+        if (isProspect) {
+          var shop = (typeof prospectState !== 'undefined' && prospectState.shops || []).find(function (s) { return s && s.id === o.prospectId; });
+          name = shop && shop.name ? shop.name : 'مشتری بالقوه';
+        } else if (typeof data !== 'undefined') {
+          var cust = (data.customers || []).find(function (c) { return c && c.id === o.customerId; });
+          name = cust ? cust.name : '—';
+        }
+        var href = isProspect ? '#/prospect?id=' + encodeURIComponent(o.prospectId || '')
+          : '#/customer?id=' + encodeURIComponent(o.customerId || '');
+        var conf = o.confidence === 'high' ? 'بالا' : (o.confidence === 'medium' ? 'متوسط' : 'محدود');
+        var due = o.dueDate ? '<span class="action-why"><span class="action-meta-label">موعد:</span> ' + esc(faDate(o.dueDate)) + '</span>' : '';
+        return '<a class="action-row" href="' + href + '" style="text-decoration:none;color:inherit;">' +
+          '<span class="action-person">' + esc(name) + '</span> ' +
+          '<span class="action-badge">' + esc(res.tierLabels[o.tier] || '') + '</span>' +
+          (o.reason ? '<span class="action-main">' + esc(o.reason) + '</span>' : '') +
+          due +
+          '<span class="action-why"><span class="action-meta-label">اطمینان شواهد:</span> ' + esc(conf) + '</span>' +
+          '</a>';
+      }).join('');
+    }
+    var more = res.hiddenByCapacity > 0
+      ? '<div class="sub" style="padding:6px 4px;opacity:.8;">' + enToFaDigits(String(res.hiddenByCapacity)) + ' فرصت دیگر با ظرفیت فعلی پنهان است؛ ظرفیت را بالا ببرید.</div>'
+      : '';
+    return '<div class="dashboard-block dash-sales-manager">' +
+      dashSectionHead(dashboardIcon('actions',20), 'مدیر فروش امروز', '', '') +
+      '<div class="dash-activity">' + head + body + more + '</div></div>';
+  }
+
+  function bindSalesManagerDashboard(root){
+    if (!root || root.__salesManagerBound) return;
+    root.__salesManagerBound = true;
+    root.addEventListener('change', function (e) {
+      var sel = e.target && e.target.closest ? e.target.closest('[data-sm-capacity]') : null;
+      if (!sel || typeof SalesManager === 'undefined') return;
+      SalesManager.setCapacity(sel.value);
+      if (typeof render === 'function') render();
+    });
+  }
+
   /* «کارهای پیشنهادی امروز» — pure UI read of the existing Action Engine.
      No decision logic here: sorting, urgency, action text and reason all
      come from calculateAllCustomerActions() as-is. This function only
@@ -603,6 +689,7 @@
      const alertBar = dashboardAlertBar(ctx);
     const todaySnapshot = todaySnapshotHtml(ctx);
     const focusActions = todaysActionsHtml(ctx);
+    const salesManager = salesManagerHtml(ctx);
     const watchSummary = watchSummaryHtml(ctx);
     const namedOneOffConversions = namedOneOffConversionHtml();
     const activityInvoices = recentInvoicesHtml(ctx);
@@ -626,7 +713,7 @@
 
       /* A — Today's Focus */
       '<div class="dash-focus">' +
-        '<div class="dash-focus-actions">' + focusActions + '</div>' +
+        '<div class="dash-focus-actions">' + salesManager + focusActions + '</div>' +
       '</div>' +
       watchSummary +
 
@@ -649,6 +736,7 @@
 
      bindMonthlyTarget(root, function () { renderInto(root, isStale, ctx); });
     bindNamedOneOffDashboard(root);
+    bindSalesManagerDashboard(root);
     bindActionQueueToggle(root);
     bindQuickActions(root);
     bindAttentionLink(root, ctx);
