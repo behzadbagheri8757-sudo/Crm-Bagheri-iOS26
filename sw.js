@@ -7,6 +7,7 @@
  */
 'use strict';
 
+/* CHANGED: v163 -> v164 — expanded customer/supplier check metadata, native invoice payment sheet, and bounced-check receivable reversal. */
 /* CHANGED: v156 -> v157 — named one-off customer identity, conversion and migration workflows; existing shell assets changed, so the offline cache must refresh. No new shell paths. */
 /* CHANGED: v56 -> v57 (More bottom sheet converted to a dedicated full-page
    SPA route #/more. New view js/views/more.js added to the precache list;
@@ -87,7 +88,7 @@
 /* CHANGED: v157 -> v158 — Hide named one-off identities below the four-valid-invoice threshold across dashboard surfaces; move legacy migration lookup into the searched one-off customer section. */
 /* CHANGED: v159 -> v160 — Named One-Off UI/UX: potential-customer wording/badge, buyer input touch target and live identity feedback, styled legacy-history action. */
 /* CHANGED: v161 -> v162 — route scroll-restoration fixes; router asset refresh only. */
-const CACHE_NAME = 'baqeri-shell-v166';
+const CACHE_NAME = 'baqeri-shell-v164';
 
 /* CHANGED: v117 -> v118 — Restored unified section-heading styling from the blue patch on top of the product purchase-history baseline. No prospect-evaluation UX, segment, data, schema or business-logic changes. */
 
@@ -171,7 +172,6 @@ const PRECACHE_URLS = [
   './js/intelligence/priority.js',
   './js/intelligence/action.js',
   './js/intelligence/watch_lifecycle.js',
-  './js/intelligence/sales_manager.js',
   './js/views/watches.js',
 ];
 
