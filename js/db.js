@@ -415,6 +415,7 @@ function migrateUnlinkedReceiptAllocations(d){
     (pendingByCustomer[p.customerId] = pendingByCustomer[p.customerId] || []).push(p);
   });
   (d.checks||[]).forEach(function(c){
+    if(c.status==='bounced') return;
     if(c.invoiceId) return;
     if(Array.isArray(c.debtAllocations)) return;
     (pendingByCustomer[c.customerId] = pendingByCustomer[c.customerId] || []).push(c);
@@ -524,8 +525,11 @@ function normalizeData(parsed){
     })) : undefined,
   }));
   d.checks = (parsed.checks||[]).map(c=>({
-    id:c.id||uid(), customerId:c.customerId, amount:num(c.amount), dueDate:c.dueDate,
-    checkNumber:c.checkNumber||'', status:c.status||'pending', invoiceId:c.invoiceId,
+    id:c.id||uid(), customerId:c.customerId, amount:num(c.amount), date:c.date||c.issueDate||'',
+    issueDate:c.issueDate||c.date||'', dueDate:c.dueDate,
+    checkSeries:c.checkSeries||'', checkNumber:c.checkNumber||'', serialNumber:c.serialNumber||c.checkNumber||'',
+    sayadId:c.sayadId||'', bankName:c.bankName||'', note:c.note||'',
+    status:c.status||'pending', invoiceId:c.invoiceId,
     debtAllocations: Array.isArray(c.debtAllocations) ? c.debtAllocations.map(a=>({
       type: a.type, invoiceId: a.invoiceId, amount: num(a.amount),
     })) : undefined,

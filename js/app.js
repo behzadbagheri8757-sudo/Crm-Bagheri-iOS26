@@ -1313,23 +1313,35 @@ function openEditStandalonePayment(cid, paymentId){
 function openAddCheck(cid){
   openSheet(`
     <h3>ثبت چک جدید</h3>
-    <div class="field"><label>شماره چک (اختیاری)</label><input id="f-num"></div>
+    <div class="field"><label>شماره سری</label><input id="f-check-series" autocomplete="off"></div>
+    <div class="field"><label>شماره سریال</label><input id="f-check-serial" inputmode="numeric" autocomplete="off"></div>
+    <div class="field"><label>شناسه صیادی (۱۶ رقم)</label><input id="f-check-sayad" inputmode="numeric" maxlength="16" autocomplete="off"></div>
+    <div class="field"><label>بانک صادرکننده</label><input id="f-check-bank" autocomplete="off"></div>
     <div class="field"><label>مبلغ (تومان)</label><input id="f-amount" type="text" inputmode="decimal"></div>
-    <div class="field"><label>تاریخ سررسید</label>${shamsiDateInputHTML('f-due', todayISO())}</div>
+    <div class="field"><label>تاریخ صدور</label>${shamsiDateInputHTML('f-check-issue', todayISO())}</div>
+    <div class="field"><label>تاریخ وصول</label>${shamsiDateInputHTML('f-due', todayISO())}</div>
+    <div class="field"><label>توضیحات</label><textarea id="f-check-note" rows="2"></textarea></div>
     <div class="btn-row"><button class="btn" id="save-check">ثبت</button></div>
   `, {dirtyCheck:true});
   document.getElementById('save-check').addEventListener('click', async (e)=>{
     await withSubmitGuard(e.currentTarget, async ()=>{
       const amount = numVal(document.getElementById('f-amount'));
-      const dueDate = document.getElementById('f-due').value || todayISO();
-      const checkNumber = document.getElementById('f-num').value.trim();
+      const issueDate = document.getElementById('f-check-issue').value || todayISO();
+      const dueDate = document.getElementById('f-due').value || issueDate;
+      const checkNumber = document.getElementById('f-check-serial').value.trim();
+      const sayadId = faToEnDigits(document.getElementById('f-check-sayad').value).replace(/\D/g,'');
       if(amount<=0){ showToast('مبلغ رو وارد کن'); throw new Error('validation'); }
-      const newCheck = {id:uid(), customerId:cid, amount, dueDate, checkNumber, status:'pending'};
-      // چک هم مثل دریافت، از نظر تخصیص به بدهی، همین لحظه جایگاهش مشخص و ذخیره می‌شود.
-      // وضعیت وصول چک (pending/cleared) کاملاً جدا می‌ماند و اینجا دخیل نیست.
-      if(typeof computeDebtAllocationForAmount === 'function'){
-        newCheck.debtAllocations = computeDebtAllocationForAmount(cid, amount);
-      }
+      if(dueDate < issueDate){ showToast('تاریخ وصول نمی‌تواند قبل از تاریخ صدور باشد'); throw new Error('validation'); }
+      if(sayadId && !/^\d{16}$/.test(sayadId)){ showToast('شناسه صیادی باید ۱۶ رقم باشد'); throw new Error('validation'); }
+      const newCheck = {
+        id:uid(), customerId:cid, amount, date:document.getElementById('f-check-issue').value||todayISO(),
+        issueDate:document.getElementById('f-check-issue').value||todayISO(), dueDate,
+        checkSeries:document.getElementById('f-check-series').value.trim(),
+        checkNumber, serialNumber:checkNumber, sayadId,
+        bankName:document.getElementById('f-check-bank').value.trim(),
+        note:document.getElementById('f-check-note').value.trim(), status:'pending'
+      };
+      if(typeof computeDebtAllocationForAmount === 'function') newCheck.debtAllocations = computeDebtAllocationForAmount(cid, amount);
       data.checks.push(newCheck);
       await saveData(); closeModal(); openCustomerDetail(cid); render(); showToast('چک ثبت شد');
     });
@@ -1755,22 +1767,12 @@ window.BagheriPresent = (function () {
       });
     } catch (e4) { sigByPid = Object.create(null); }
 
-    var fuInputs = null;
-    try { fuInputs = followUpInputsFor(cid); } catch (eFu) { fuInputs = null; }
     return function (pid) {
       var lines = [];
       var of = offers[pid];
-      var fu = productFollowUpFor(cid, pid, fuInputs);
-      // Review-day state comes from the hold itself (visit answer or ACK), not from the last offer alone.
-      if (fu.status === 'due') lines.push({ t: 'موعد بررسی مجدد موجودی رسیده', tone: 'warn' });
-      else if (fu.status === 'cooldown') lines.push({ t: 'موجودی داشت · بررسی مجدد ' + faDate(fu.dueDate), tone: 'info' });
       if (of) {
         var when = relDays(of.date);
-        var stockCovered = of.reaction === 'rejected' && of.reason === 'still_stock' &&
-          (fu.status === 'cleared_by_purchase' || fu.status === 'cooldown' || fu.status === 'due');
-        if (stockCovered) {
-          // the stock line is replaced by the follow-up line above (or dropped after a purchase)
-        } else if (of.reaction === 'rejected') {
+        if (of.reaction === 'rejected') {
           if (of.reason === 'still_stock' && of.stockSource) {
             lines.push({ t: stockShort(of.stockSource) + (when ? ' · ' + when : ''), tone: 'warn' });
           } else if (of.reason === 'still_stock') {
@@ -1852,55 +1854,6 @@ window.BagheriPresent = (function () {
     lastPurchaseMap: lastPurchaseMap, lastOfferMap: lastOfferMap, productPurchaseCycle: productPurchaseCycle
   };
 })();
-
-/* ---------- product follow-up after «موجودی دارم» (spec §3.3–3.5) ----------
-   Product-level review day only. Never touches visit.nextVisitDate. Read-only inputs. */
-function localDayStr(d){
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-}
-// A review day is accepted only as a real calendar date strictly after today (local).
-function validProductFollowUpDate(s){
-  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
-  if (s <= localDayStr(new Date())) return false;
-  const d = new Date(s + 'T00:00:00');
-  return !isNaN(d.getTime()) && localDayStr(d) === s;
-}
-function followUpInputsFor(cid){
-  const c = (data.customers || []).find(function (x) { return x && x.id === cid; });
-  return {
-    customerId: cid,
-    visits: c && Array.isArray(c.visits) ? c.visits : [],
-    acks: typeof exportAcks === 'function' ? (exportAcks() || []) : [],
-    invoices: (data.invoices || []).filter(function (inv) { return inv && inv.customerId === cid; }),
-    asOfDate: localDayStr(new Date())
-  };
-}
-function productFollowUpFor(cid, pid, inputs){
-  if (typeof getProductFollowUpState !== 'function') return { status: 'unknown', dueDate: null };
-  return getProductFollowUpState(Object.assign({}, inputs || followUpInputsFor(cid), { productId: pid }));
-}
-// Issue 6: one validation path for the custom review day (used on change, on submit and by tests).
-function readStockFollowUpDay(raw){
-  const v = String(raw == null ? '' : raw).trim();
-  if (!v) return { ok: false, reason: 'empty' };
-  if (!validProductFollowUpDate(v)) return { ok: false, reason: 'invalid' };
-  return { ok: true, day: v };
-}
-// Issue 3: what the submit path does while the review-day step is open.
-// 'proceed' = nothing pending; 'commit' = store the chosen day; 'block' = stop the save and show message.
-// auto=true (non-user save) never shows a toast and never commits a guess.
-function decideStockFollowUpSubmit(step, custom, raw, auto){
-  if (step !== 'stockFollowUp') return { action: 'proceed' };
-  if (!custom) {
-    return auto ? { action: 'proceed' } : { action: 'block', message: 'گزینه بررسی مجدد را انتخاب کنید' };
-  }
-  const r = readStockFollowUpDay(raw);
-  if (r.ok) return { action: 'commit', day: r.day };
-  if (auto) return { action: 'proceed' };
-  return { action: 'block', message: r.reason === 'empty' ? 'تاریخ بررسی مجدد را انتخاب کنید' : 'تاریخ بررسی مجدد باید از امروز به بعد باشد' };
-}
-function tomorrowDayStr(){ const d = new Date(); d.setDate(d.getDate() + 1); return localDayStr(d); }
-function dayOffsetStr(n){ const d = new Date(); d.setDate(d.getDate() + n); return localDayStr(d); }
 
 function openAddVisit(cid){
   const KIND_CHIPS = [
@@ -2196,13 +2149,12 @@ function openAddVisit(cid){
     }).map(function (op) {
       // Data integrity: strip stockSource unless still_stock
       if (op.reaction === 'rejected' && op.rejectionReason === 'still_stock') {
-        const fuDay = validProductFollowUpDate(op.productFollowUpDate) ? { productFollowUpDate: op.productFollowUpDate } : {};
-        return Object.assign({
+        return {
           productId: op.productId,
           reaction: 'rejected',
           rejectionReason: 'still_stock',
           stockSource: op.stockSource,
-        }, fuDay);
+        };
       }
       if (op.reaction === 'rejected') {
         return {
@@ -2254,11 +2206,8 @@ function openAddVisit(cid){
       if (dd) return dd;
       return (b.offeredCount || 0) - (a.offeredCount || 0);
     }).forEach(function (st) { push(st.productId, false); });
-    // Products on cooldown after «موجودی دارم» drop below the normal ones; they stay selectable.
-    const isCool = function (c) { return productFollowUpFor(cid, c.id, visitFuInputs).status === 'cooldown'; };
-    return out.filter(function (c) { return !isCool(c); }).concat(out.filter(isCool));
+    return out;
   }
-  const visitFuInputs = followUpInputsFor(cid);
   const customerProductCandidates = buildCustomerProductCandidates();
 
   function optBtn(group, value, label, selected){
@@ -2275,7 +2224,6 @@ function openAddVisit(cid){
     if (op.rejectionReason === 'still_stock' && op.stockSource) {
       const sl = STOCK_SOURCE_CHIPS.find(function (c) { return c.value === op.stockSource; });
       if (sl) t += ' (' + sl.label + ')';
-      if (op.productFollowUpDate) t += ' · بررسی ' + faDate(op.productFollowUpDate);
     }
     return { text: t, tone: 'danger' };
   }
@@ -2304,11 +2252,6 @@ function openAddVisit(cid){
   }
   function productRowHtml(pid, meta){
     const op = currentOffer(pid);
-    if (!op) {
-      const fuRow = productFollowUpFor(cid, pid, visitFuInputs);
-      if (fuRow.status === 'due') meta = 'موعد بررسی مجدد موجودی';
-      else if (fuRow.status === 'cooldown') meta = 'موجودی داشت · بررسی ' + faDate(fuRow.dueDate);
-    }
     const sum = op ? offerSummary(op) : null;
     const cycleBadge = !op ? purchaseCycleBadge(pid) : '';
     const rowClass = 'vp-row-main' + (cycleBadge ? ' has-cycle' : '');
@@ -2429,25 +2372,6 @@ function openAddVisit(cid){
           }).join('') + '</div>' +
           footerBack('rejectReason') +
         '</div>';
-    } else if (step === 'stockFollowUp') {
-      const fuOpts = [
-        { value: '7', label: '۷ روز دیگر' },
-        { value: '14', label: '۱۴ روز دیگر' },
-        { value: '21', label: '۲۱ روز دیگر' },
-        { value: 'custom', label: 'تاریخ دلخواه' },
-        { value: 'none', label: 'بدون تاریخ' }
-      ];
-      html =
-        '<div class="visit-card visit-card-enter" data-visit-step="stockFollowUp">' +
-          '<div class="q-title">کی دوباره بررسی شود؟ <span class="sub" style="display:inline;font-weight:400;">(' + pname + ')</span></div>' +
-          '<div class="vp-opts is-2col">' + fuOpts.map(function (o) {
-            return optBtn('stockFollowUp', o.value, o.label, false);
-          }).join('') + '</div>' +
-          (state.stockFollowUpCustom
-            ? '<div class="vp-sub"><input type="date" class="vp-fu-date" data-vp-fu-date min="' + esc(tomorrowDayStr()) + '" aria-label="تاریخ بررسی مجدد"></div>'
-            : '') +
-          footerBack('stockSource') +
-        '</div>';
     }
 
     stage.innerHTML = html;
@@ -2460,38 +2384,8 @@ function openAddVisit(cid){
     if (sheetEl) sheetEl.dataset.dirty = '1';
   }
 
-  // Submit path: a typed-but-unchanged custom date (no change event yet) is validated and committed here.
-  // Invalid/empty -> nothing is committed, the step stays open and the seller is asked to choose again.
-  function flushStockFollowUpInput(auto){
-    const inp = stage ? stage.querySelector('[data-vp-fu-date]') : null;
-    const d = decideStockFollowUpSubmit(state.step, !!state.stockFollowUpCustom, inp ? inp.value : '', !!auto);
-    if (d.action === 'block') { showToast(d.message); return false; }
-    if (d.action === 'commit') commitStockFollowUp(d.day);
-    return true;
-  }
-  function commitStockFollowUp(day){
-    const src = state.pendingStockSource;
-    if (
-      state.pendingProductId &&
-      state.pendingReaction === 'rejected' &&
-      state.pendingRejectionReason === 'still_stock' &&
-      (src === 'ours' || src === 'competitor' || src === 'unknown')
-    ) {
-      const entry = { productId: state.pendingProductId, reaction: 'rejected', rejectionReason: 'still_stock', stockSource: src };
-      if (day && validProductFollowUpDate(day)) entry.productFollowUpDate = day;
-      commitOffer(entry);
-    }
-    state.pendingStockSource = null;
-    state.stockFollowUpCustom = false;
-    backToList();
-  }
   function bindStageChips(){
     if (!stage) return;
-    stage.querySelectorAll('[data-vp-fu-date]').forEach(function (inp) {
-      inp.addEventListener('change', function () {
-        if (validProductFollowUpDate(inp.value)) commitStockFollowUp(inp.value);
-      });
-    });
     stage.querySelectorAll('.visit-stage-back').forEach(function (btn) {
       btn.addEventListener('click', function () {
         const next = btn.getAttribute('data-back-step');
@@ -2636,13 +2530,6 @@ function openAddVisit(cid){
           backToList();
           return;
         }
-        if (group === 'stockFollowUp') {
-          if (value === 'custom') { state.stockFollowUpCustom = true; renderStage(); return; }
-          if (value === 'none') { commitStockFollowUp(null); return; }
-          const days = Number(value);
-          commitStockFollowUp(days > 0 ? dayOffsetStr(days) : null);
-          return;
-        }
         if (group === 'stockSource') {
           if (
             state.pendingProductId &&
@@ -2650,11 +2537,12 @@ function openAddVisit(cid){
             state.pendingRejectionReason === 'still_stock' &&
             (value === 'ours' || value === 'competitor' || value === 'unknown')
           ) {
-            state.pendingStockSource = value;
-            state.stockFollowUpCustom = false;
-            state.step = 'stockFollowUp';
-            renderStage();
-            return;
+            commitOffer({
+              productId: state.pendingProductId,
+              reaction: 'rejected',
+              rejectionReason: 'still_stock',
+              stockSource: value,
+            });
           }
           backToList();
           return;
@@ -2664,7 +2552,6 @@ function openAddVisit(cid){
   }
 
   async function persistVisit(auto){
-    if (!flushStockFollowUpInput(auto)) return false;
     {
       const customWrap = document.getElementById('closed-next-custom');
       const customSelected = !!(customWrap && customWrap.style.display !== 'none');
@@ -2728,7 +2615,6 @@ function openAddVisit(cid){
             productId: op.productId,
             decision: op.rejectionReason,
             stockSource: op.stockSource || null,
-            followUpDate: op.productFollowUpDate || null,
             source: 'visit',
             sourceId: visit.id,
             sourceContext: { visitDate: visit.date, visitTime: visit.time, stockSource: op.stockSource || null },
@@ -2788,7 +2674,7 @@ function openCustomerDetail(cid){
    These are the single source of truth for the payment records created by
    Invoice V6.  They intentionally live with the invoice workflow because
    invoice creation/edit/delete all depend on the same linkage contract. */
-function pushInvoicePayments(cid, inv, cashPaid, cardPaid, transferPaid, checkPaid, checkDue, checkMeta){
+function pushInvoicePayments(cid, inv, cashPaid, cardPaid, transferPaid, checkPaid, checkDue, checkMeta, paymentMeta){
   if(!inv || !inv.id || !cid) return;
   data.payments = data.payments || [];
   data.checks = data.checks || [];
@@ -2799,10 +2685,10 @@ function pushInvoicePayments(cid, inv, cashPaid, cardPaid, transferPaid, checkPa
     data.payments.push({
       id: uid(),
       customerId: cid,
-      date,
+      date: (paymentMeta && paymentMeta[method] && paymentMeta[method].date) || date,
       amount,
       method,
-      note: 'دریافت همراه فاکتور #'+(inv.number || '—'),
+      note: (paymentMeta && paymentMeta[method] && paymentMeta[method].note) || ('دریافت همراه فاکتور #'+(inv.number || '—')),
       invoiceId: inv.id,
     });
   };
@@ -2816,9 +2702,16 @@ function pushInvoicePayments(cid, inv, cashPaid, cardPaid, transferPaid, checkPa
       id: uid(),
       customerId: cid,
       amount: checkAmount,
+      date: (checkMeta && checkMeta.issueDate) || date,
+      issueDate: (checkMeta && checkMeta.issueDate) || date,
       dueDate: checkDue || date,
-      checkNumber: checkMeta && checkMeta.checkNumber ? checkMeta.checkNumber : '',
-      status: checkMeta && checkMeta.status ? checkMeta.status : 'pending',
+      checkSeries: (checkMeta && checkMeta.checkSeries) || '',
+      checkNumber: (checkMeta && checkMeta.checkNumber) || '',
+      serialNumber: (checkMeta && checkMeta.checkNumber) || '',
+      sayadId: (checkMeta && checkMeta.sayadId) || '',
+      bankName: (checkMeta && checkMeta.bankName) || '',
+      note: (checkMeta && checkMeta.note) || ('دریافت همراه فاکتور #' +(inv.number || '—')),
+      status: 'pending',
       invoiceId: inv.id,
     });
   }
@@ -2829,11 +2722,13 @@ function revertInvoicePayments(inv){
   data.payments = (data.payments||[]).filter(function(p){ return p.invoiceId !== inv.id; });
   data.checks = (data.checks||[]).filter(function(c){ return c.invoiceId !== inv.id; });
 }
-function syncEditedInvoicePayments(cid, inv, cashPaid, cardPaid, transferPaid, checkPaid, checkDue, oldPayments, oldChecks, checkMeta){
+function syncEditedInvoicePayments(cid, inv, cashPaid, cardPaid, transferPaid, checkPaid, checkDue, oldPayments, oldChecks, checkMeta, paymentMeta){
   if(!inv || !inv.id || !cid) return;
   const date=inv.date||todayISO();
   const oldP=(oldPayments||[]).slice();
   const oldC=(oldChecks||[]).slice();
+  const preservedBouncedChecks=oldC.filter(function(c){ return c && c.status==='bounced'; });
+  const activeOldChecks=oldC.filter(function(c){ return c && c.status!=='bounced'; });
   const nextPayments=[];
   const distribute=function(rows,total){
     const amount=Math.max(0,Number(total)||0);
@@ -2854,29 +2749,40 @@ function syncEditedInvoicePayments(cid, inv, cashPaid, cardPaid, transferPaid, c
     const rows=oldRows.length ? distribute(oldRows,amount) : [{row:{id:uid()},amount:amount}];
     rows.forEach(function(item){
       const row=item.row;
-      row.customerId=cid; row.date=date; row.amount=item.amount; row.method=method;
-      row.note='دریافت همراه فاکتور #'+(inv.number||'—'); row.invoiceId=inv.id;
+      row.customerId=cid;
+      row.date=(paymentMeta && paymentMeta[method] && paymentMeta[method].date) || date;
+      row.amount=item.amount; row.method=method;
+      row.note=(paymentMeta && paymentMeta[method] && paymentMeta[method].note) || ('دریافت همراه فاکتور #'+(inv.number||'—')); row.invoiceId=inv.id;
       nextPayments.push(row);
     });
   });
   const nextChecks=[];
   const checkAmount=Number(checkPaid)||0;
   if(checkAmount>0){
-    const rows=oldC.length ? distribute(oldC,checkAmount) : [{row:{id:uid()},amount:checkAmount}];
+    const rows=activeOldChecks.length ? distribute(activeOldChecks,checkAmount) : [{row:{id:uid()},amount:checkAmount}];
     rows.forEach(function(item,index){
       const row=item.row;
       row.customerId=cid; row.amount=item.amount;
       // A single check follows the edited due date. Multiple historical checks retain
       // their individual due dates and status/number while their aggregate is resized.
-      if(oldC.length<=1) row.dueDate=checkDue||date;
-      row.checkNumber=row.checkNumber || (checkMeta && checkMeta.checkNumber) || '';
-      row.status=row.status || (checkMeta && checkMeta.status) || 'pending';
+      if(activeOldChecks.length<=1) row.dueDate=checkDue||date;
+      if(activeOldChecks.length<=1){
+        row.checkSeries=(checkMeta && checkMeta.checkSeries) || row.checkSeries || '';
+        row.checkNumber=(checkMeta && checkMeta.checkNumber) || row.checkNumber || '';
+        row.serialNumber=row.checkNumber;
+        row.sayadId=(checkMeta && checkMeta.sayadId) || row.sayadId || '';
+        row.bankName=(checkMeta && checkMeta.bankName) || row.bankName || '';
+        row.issueDate=(checkMeta && checkMeta.issueDate) || row.issueDate || date;
+        row.date=row.issueDate;
+        row.note=(checkMeta && checkMeta.note) || row.note || '';
+      }
+      row.status=row.status || 'pending';
       row.invoiceId=inv.id;
       nextChecks.push(row);
     });
   }
   data.payments=(data.payments||[]).filter(p=>p.invoiceId!==inv.id).concat(nextPayments);
-  data.checks=(data.checks||[]).filter(c=>c.invoiceId!==inv.id).concat(nextChecks);
+  data.checks=(data.checks||[]).filter(c=>c.invoiceId!==inv.id).concat(preservedBouncedChecks, nextChecks);
 }
 
 function openInvoiceDetail(invId, cid){
@@ -2986,13 +2892,26 @@ function openInvoiceForm(cid, editInv, opts){
     const l = productHint(productId).filter(h=>h.tone!=='muted')[0];
     return l ? l.t : '';
   }
-  const existingCheck = editInv ? data.checks.find(c=>c.invoiceId===editInv.id) : null;
+  const existingCheck = editInv ? (data.checks.find(c=>c.invoiceId===editInv.id && c.status!=='bounced') || null) : null;
   let cashPaid = editInv ? (editInv.cashPaid||0) : 0;
   let cardPaid = editInv ? (editInv.cardPaid||0) : 0;
   let transferPaid = editInv ? (editInv.transferPaid||0) : 0;
-  let checkAmount = editInv ? (editInv.checkPaid||0) : 0;
+  let checkAmount = editInv ? Math.max(0, invoiceOnRecordPaid(editInv) - (editInv.cashPaid||0) - (editInv.cardPaid||0) - (editInv.transferPaid||0)) : 0;
   let checkDue = existingCheck ? existingCheck.dueDate : todayISO();
+  let checkMeta = {
+    checkSeries: existingCheck ? (existingCheck.checkSeries||'') : '',
+    checkNumber: existingCheck ? (existingCheck.serialNumber||existingCheck.checkNumber||'') : '',
+    sayadId: existingCheck ? (existingCheck.sayadId||'') : '',
+    bankName: existingCheck ? (existingCheck.bankName||'') : '',
+    issueDate: existingCheck ? (existingCheck.issueDate||existingCheck.date||todayISO()) : todayISO(),
+    note: existingCheck ? (existingCheck.note||'') : ''
+  };
   const pendingPayment = { cash: cashPaid, card: cardPaid, transfer: transferPaid, check: checkAmount, checkDue };
+  const paymentMeta = {};
+  ['cash','card','transfer'].forEach(function(method){
+    const row = editInv && (data.payments||[]).find(p=>p.invoiceId===editInv.id && p.method===method);
+    paymentMeta[method] = { date: row ? (row.date||editInv.date||todayISO()) : (editInv ? editInv.date : todayISO()), note: row ? (row.note||'') : '' };
+  });
   // Display-only digit grouping for the payment amount inputs (same fa-IR grouping as toman()).
   // Raw numbers stay in cashPaid/cardPaid/... / pendingPayment; faToEnDigits() strips the separators on read.
   function payInputText(v){
@@ -3008,7 +2927,7 @@ function openInvoiceForm(cid, editInv, opts){
   // "مانده قبلی": مانده مشتری بدون احتساب این فاکتور اصلاً — برای فاکتور جدید یعنی مانده فعلی،
   // برای ویرایش یعنی مانده فعلی منهای سهم همین فاکتور (چه از بابت جمع فاکتور و چه از بابت پرداختی‌های همراهش)
   let prevBalance = editInv
-     ? (customerTotals(cid, invoiceCtx).balance - editInv.total + (editInv.cashPaid||0) + (editInv.cardPaid||0) + (editInv.transferPaid||0) + (editInv.checkPaid||0))
+     ? (customerTotals(cid, invoiceCtx).balance - editInv.total + invoiceOnRecordPaid(editInv))
      : customerTotals(cid, invoiceCtx).balance;
 
   function lastSaleToCustomer(productId){
@@ -3498,34 +3417,48 @@ function openInvoiceForm(cid, editInv, opts){
             <div class="inv-payment-backdrop" data-payment-backdrop hidden></div>
 
             <div class="inv-payment-panel" data-payment-panel="cash" hidden>
-              <div class="inv-payment-panel-head"><div><strong>دریافت نقدی</strong><small>دارم نقدی می‌گیرم</small></div><button type="button" class="inv-payment-close" data-payment-close="cash" aria-label="بستن">×</button></div>
+              <div class="inv-payment-grabber" aria-hidden="true"></div><div class="inv-payment-panel-head"><div><strong>دریافت نقدی</strong><small>دارم نقدی می‌گیرم</small></div><button type="button" class="inv-payment-close" data-payment-close="cash" aria-label="بستن">×</button></div>
               <label for="f-cash">مبلغ نقدی</label>
               <input id="f-cash" type="text" inputmode="decimal" value="${payInputText(cashPaid)}" placeholder="مبلغ را وارد کنید">
+              <label for="f-cash-date">تاریخ دریافت</label>${shamsiDateInputHTML('f-cash-date', (editInv && data.payments.find(p=>p.invoiceId===editInv.id && p.method==='cash'))?.date || editInv?.date || todayISO())}
+              <label for="f-cash-note">توضیحات</label><textarea id="f-cash-note" rows="2">${esc((editInv && data.payments.find(p=>p.invoiceId===editInv.id && p.method==='cash'))?.note || '')}</textarea>
               <button type="button" class="inv-payment-confirm" data-payment-confirm="cash">ثبت دریافت نقدی</button>
             </div>
 
             <div class="inv-payment-panel" data-payment-panel="card" hidden>
-              <div class="inv-payment-panel-head"><div><strong>دریافت با کارت</strong><small>دارم با کارت دریافت می‌کنم</small></div><button type="button" class="inv-payment-close" data-payment-close="card" aria-label="بستن">×</button></div>
+              <div class="inv-payment-grabber" aria-hidden="true"></div><div class="inv-payment-panel-head"><div><strong>دریافت با کارت</strong><small>دارم با کارت دریافت می‌کنم</small></div><button type="button" class="inv-payment-close" data-payment-close="card" aria-label="بستن">×</button></div>
               <label for="f-card">مبلغ کارت</label>
               <input id="f-card" type="text" inputmode="decimal" value="${payInputText(cardPaid)}" placeholder="مبلغ را وارد کنید">
+              <label for="f-card-date">تاریخ دریافت</label>${shamsiDateInputHTML('f-card-date', (editInv && data.payments.find(p=>p.invoiceId===editInv.id && p.method==='card'))?.date || editInv?.date || todayISO())}
+              <label for="f-card-note">توضیحات</label><textarea id="f-card-note" rows="2">${esc((editInv && data.payments.find(p=>p.invoiceId===editInv.id && p.method==='card'))?.note || '')}</textarea>
               <button type="button" class="inv-payment-confirm" data-payment-confirm="card">ثبت دریافت کارت</button>
             </div>
 
             <div class="inv-payment-panel" data-payment-panel="transfer" hidden>
-              <div class="inv-payment-panel-head"><div><strong>انتقال بانکی</strong><small>دارم انتقال بانکی می‌گیرم</small></div><button type="button" class="inv-payment-close" data-payment-close="transfer" aria-label="بستن">×</button></div>
+              <div class="inv-payment-grabber" aria-hidden="true"></div><div class="inv-payment-panel-head"><div><strong>انتقال بانکی</strong><small>دارم انتقال بانکی می‌گیرم</small></div><button type="button" class="inv-payment-close" data-payment-close="transfer" aria-label="بستن">×</button></div>
               <label for="f-transfer">مبلغ انتقال</label>
               <input id="f-transfer" type="text" inputmode="decimal" value="${payInputText(transferPaid)}" placeholder="مبلغ را وارد کنید">
+              <label for="f-transfer-date">تاریخ دریافت</label>${shamsiDateInputHTML('f-transfer-date', (editInv && data.payments.find(p=>p.invoiceId===editInv.id && p.method==='transfer'))?.date || editInv?.date || todayISO())}
+              <label for="f-transfer-note">توضیحات</label><textarea id="f-transfer-note" rows="2">${esc((editInv && data.payments.find(p=>p.invoiceId===editInv.id && p.method==='transfer'))?.note || '')}</textarea>
               <button type="button" class="inv-payment-confirm" data-payment-confirm="transfer">ثبت انتقال بانکی</button>
             </div>
 
             <div class="inv-payment-panel" data-payment-panel="check" hidden>
-              <div class="inv-payment-panel-head"><div><strong>دریافت چک</strong><small>دارم چک دریافت می‌کنم</small></div><button type="button" class="inv-payment-close" data-payment-close="check" aria-label="بستن">×</button></div>
+              <div class="inv-payment-grabber" aria-hidden="true"></div><div class="inv-payment-panel-head"><div><strong>دریافت چک</strong><small>دارم چک دریافت می‌کنم</small></div><button type="button" class="inv-payment-close" data-payment-close="check" aria-label="بستن">×</button></div>
               <label for="f-check">مبلغ چک</label>
               <input id="f-check" type="text" inputmode="decimal" value="${payInputText(checkAmount)}" placeholder="مبلغ چک را وارد کنید">
               <!-- تاریخ سررسید قبل از دکمهٔ ثبت می‌آید تا کاربر قبل از ثبت به آن برسد -->
               <div class="inv-payment-check-due" id="check-due-wrap" style="display:${checkAmount>0?'block':'none'};">
                 <label for="f-check-due">تاریخ سررسید چک</label>
                 ${shamsiDateInputHTML('f-check-due', checkDue)}
+              </div>
+              <div class="inv-check-details">
+                <label for="f-check-series">شماره سری</label><input id="f-check-series" type="text" value="${esc(checkMeta.checkSeries)}" autocomplete="off">
+                <label for="f-check-serial">شماره سریال</label><input id="f-check-serial" type="text" inputmode="numeric" value="${esc(checkMeta.checkNumber)}" autocomplete="off">
+                <label for="f-check-sayad">شناسه صیادی (۱۶ رقم)</label><input id="f-check-sayad" type="text" inputmode="numeric" maxlength="16" value="${esc(checkMeta.sayadId)}" autocomplete="off">
+                <label for="f-check-bank">بانک صادرکننده</label><input id="f-check-bank" type="text" value="${esc(checkMeta.bankName)}" autocomplete="off">
+                <label for="f-check-issue">تاریخ صدور</label>${shamsiDateInputHTML('f-check-issue', checkMeta.issueDate)}
+                <label for="f-check-note">توضیحات</label><textarea id="f-check-note" rows="2">${esc(checkMeta.note)}</textarea>
               </div>
               <button type="button" class="inv-payment-confirm" data-payment-confirm="check">ثبت دریافت چک</button>
             </div>
@@ -4045,10 +3978,33 @@ function openProductDrop(idx){
         const value = n;
         pendingPayment[method] = value;
         setPaymentAmount(method, value);
+        if(method!=='check'){
+          const dateEl = document.getElementById('f-'+method+'-date');
+          const noteEl = document.getElementById('f-'+method+'-note');
+          paymentMeta[method] = { date: dateEl ? (dateEl.value||todayISO()) : todayISO(), note: noteEl ? noteEl.value.trim() : '' };
+        }
         if(method==='check'){
           const due = document.getElementById('f-check-due');
           pendingPayment.checkDue = due ? due.value : checkDue;
           checkDue = pendingPayment.checkDue || todayISO();
+          const val = id => { const el=document.getElementById(id); return el ? el.value.trim() : ''; };
+          const issue = document.getElementById('f-check-issue');
+          checkMeta = {
+            checkSeries: val('f-check-series'),
+            checkNumber: val('f-check-serial'),
+            sayadId: faToEnDigits(val('f-check-sayad')).replace(/\D/g,''),
+            bankName: val('f-check-bank'),
+            issueDate: issue ? issue.value : todayISO(),
+            note: val('f-check-note')
+          };
+          if(checkDue < (checkMeta.issueDate || todayISO())){
+            showToast('تاریخ وصول نمی‌تواند قبل از تاریخ صدور باشد');
+            return;
+          }
+          if(checkMeta.sayadId && !/^\d{16}$/.test(checkMeta.sayadId)){
+            showToast('شناسه صیادی باید ۱۶ رقم باشد');
+            return;
+          }
         }
         updateInvPaymentTotal();
         updateSummary();
@@ -4253,7 +4209,7 @@ function openProductDrop(idx){
           cashPaid:editInv.cashPaid||0, cardPaid:editInv.cardPaid||0, transferPaid:editInv.transferPaid||0, checkPaid:editInv.checkPaid||0,
           newBalance:editInv.newBalance,
         };
-        const checkMeta = existingCheck ? {checkNumber:existingCheck.checkNumber, status:existingCheck.status} : null;
+        const savedCheckMeta = checkMeta;
         const oldInvoicePayments=(data.payments||[]).filter(p=>p && p.invoiceId===editInv.id);
         const oldInvoiceChecks=(data.checks||[]).filter(c=>c && c.invoiceId===editInv.id);
 
@@ -4283,7 +4239,7 @@ function openProductDrop(idx){
           btn.disabled = false;
           return;
         }
-        syncEditedInvoicePayments(invoiceCustomerId, editInv, cashPaid, cardPaid, transferPaid, checkAmount, checkDue, oldInvoicePayments, oldInvoiceChecks, checkMeta);
+        syncEditedInvoicePayments(invoiceCustomerId, editInv, cashPaid, cardPaid, transferPaid, checkAmount, checkDue, oldInvoicePayments, oldInvoiceChecks, savedCheckMeta, paymentMeta);
         if(invoiceCustomerId!==cid && isNamedOneOffCustomer(data.customers.find(c=>c.id===invoiceCustomerId))){
           const targetCustomer=data.customers.find(c=>c.id===invoiceCustomerId);
           targetCustomer.conversionEventSeq=Math.max(0,Number(targetCustomer.conversionEventSeq)||0)+1;
@@ -4350,7 +4306,7 @@ function openProductDrop(idx){
         return;
       }
       data.invoices.push(newInv);
-      pushInvoicePayments(invoiceCustomerId, newInv, cashPaid, cardPaid, transferPaid, checkAmount, checkDue, null);
+      pushInvoicePayments(invoiceCustomerId, newInv, cashPaid, cardPaid, transferPaid, checkAmount, checkDue, checkMeta, paymentMeta);
       // قول تحویل: فقط همراه فاکتور واقعی و در همین saveData «تحویل شد» می‌شود (rollback بالا شامل آن هم هست).
       let deliveriesDone = 0;
       if(typeof DeliveryPromises !== 'undefined'){
