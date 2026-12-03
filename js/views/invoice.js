@@ -393,6 +393,17 @@
         </div>
       </div>
 
+      <!-- ITEMS -->
+      <h3 class="sub-title">اقلام</h3>
+      <div class="tx-items inv-surface">${itemRows}</div>
+
+      <!-- PRIMARY ACTIONS -->
+      <div class="btn-row tx-actions-primary" style="margin:10px 0 16px;">
+        <button type="button" class="btn" data-inv-action="print">چاپ</button>
+        <button type="button" class="btn secondary" data-inv-action="edit">ویرایش</button>
+        <button type="button" class="btn secondary" data-inv-action="image">تصویر</button>
+      </div>
+
       <!-- FINANCIAL SUMMARY -->
       <div class="tx-finance cards">
         <div class="card wide">
@@ -411,17 +422,6 @@
 
       <!-- ACCOUNT SUMMARY (customer-facing story) -->
       ${acctHtml}
-
-      <!-- PRIMARY ACTIONS -->
-      <div class="btn-row tx-actions-primary" style="margin-bottom:14px;">
-        <button type="button" class="btn" data-inv-action="print">چاپ</button>
-        <button type="button" class="btn secondary" data-inv-action="edit">ویرایش</button>
-        <button type="button" class="btn secondary" data-inv-action="image">تصویر</button>
-      </div>
-
-      <!-- ITEMS -->
-      <h3 class="sub-title">اقلام</h3>
-      <div class="tx-items inv-surface">${itemRows}</div>
 
       <!-- MORE DETAILS (payment breakdown, settlement trace, visit link) -->
       <details class="tx-details" id="inv-more-details">

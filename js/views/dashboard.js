@@ -78,9 +78,10 @@
       const btn = e.target.closest('[data-qa]');
       if (!btn) return;
       const kind = btn.getAttribute('data-qa');
-      if (kind === 'invoice') quickActionPickCustomer('فاکتور جدید — انتخاب مشتری', function (cid) { if (typeof openAddInvoice === 'function') openAddInvoice(cid); });
-      else if (kind === 'payment') quickActionPickCustomer('ثبت دریافت — انتخاب مشتری', function (cid) { if (typeof openAddTransaction === 'function') openAddTransaction(cid); });
-      else if (kind === 'visit') quickActionPickCustomer('ثبت ویزیت — انتخاب مشتری', function (cid) { if (typeof openAddVisit === 'function') openAddVisit(cid); });
+      /* v169: the customer is picked inside the same sheet (openAddX(null) shows the chooser). */
+      if (kind === 'invoice') { if (typeof openAddInvoice === 'function') openAddInvoice(null); }
+      else if (kind === 'payment') { if (typeof openAddTransaction === 'function') openAddTransaction(null); }
+      else if (kind === 'visit') { if (typeof openAddVisit === 'function') openAddVisit(null); }
     });
   }
 
