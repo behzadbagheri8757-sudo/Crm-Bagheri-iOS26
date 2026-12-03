@@ -142,9 +142,8 @@
     }).join('');
   }
 
-  /* v169: no separate customer sheet — the customer is chosen inside the visit sheet itself. */
   function openNewVisitPicker() {
-    openAddVisit(null);
+    if (typeof openAddVisit === 'function') openAddVisit();
   }
 
   function drawVisitsPage(root) {

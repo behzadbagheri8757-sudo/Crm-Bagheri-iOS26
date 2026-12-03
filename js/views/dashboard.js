@@ -30,30 +30,11 @@
   }
 
 
-  /* Quick Actions: opens a tiny customer picker, then delegates to the existing
-     global add-* functions (openAddInvoice/openAddTransaction/openAddVisit).
-     No new business logic — same pattern as invoices.js's openNewInvoicePicker. */
+  /* Quick Actions delegate directly to the add-* forms. Customer selection now
+     lives inside each form, so this layer must not open a separate picker. */
   function quickActionPickCustomer(title, fn) {
-    if (!data.customers || !data.customers.length) {
-      if (typeof openSheet === 'function') {
-        openSheet('<h3>مشتری ندارید</h3><div class="empty">اول از بخش مشتریان، یک مشتری ثبت کنید.</div>' +
-          '<div class="btn-row"><a class="btn secondary" href="#/customers">رفتن به مشتریان</a></div>');
-      }
-      return;
-    }
-    const opts = data.customers.slice().sort(function (a, b) { return (a.name || '').localeCompare(b.name || '', 'fa'); })
-      .map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
-    openSheet(
-      '<h3>' + esc(title) + '</h3>' +
-      '<div class="field"><label>مشتری</label><select id="qa-pick-customer">' + opts + '</select></div>' +
-      '<div class="btn-row"><button class="btn" id="qa-pick-go">ادامه</button></div>'
-    );
-    const goBtn = document.getElementById('qa-pick-go');
-    if (goBtn) goBtn.onclick = function () {
-      const cid = document.getElementById('qa-pick-customer').value;
-      closeModal();
-      if (typeof fn === 'function') fn(cid);
-    };
+    // Customer selection now belongs to the destination form itself.
+    if (typeof fn === 'function') fn();
   }
 
   function quickActionsHtml() {
@@ -78,10 +59,9 @@
       const btn = e.target.closest('[data-qa]');
       if (!btn) return;
       const kind = btn.getAttribute('data-qa');
-      /* v169: the customer is picked inside the same sheet (openAddX(null) shows the chooser). */
-      if (kind === 'invoice') { if (typeof openAddInvoice === 'function') openAddInvoice(null); }
-      else if (kind === 'payment') { if (typeof openAddTransaction === 'function') openAddTransaction(null); }
-      else if (kind === 'visit') { if (typeof openAddVisit === 'function') openAddVisit(null); }
+      if (kind === 'invoice') quickActionPickCustomer('فاکتور جدید', function () { if (typeof openAddInvoice === 'function') openAddInvoice(); });
+      else if (kind === 'payment') quickActionPickCustomer('ثبت دریافت', function () { if (typeof openAddTransaction === 'function') openAddTransaction(); });
+      else if (kind === 'visit') quickActionPickCustomer('ثبت ویزیت', function () { if (typeof openAddVisit === 'function') openAddVisit(); });
     });
   }
 

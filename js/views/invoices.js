@@ -92,9 +92,8 @@
     }
   }
 
-  /* v169: no separate customer sheet — the customer is chosen inside the invoice sheet itself. */
   function openNewInvoicePicker() {
-    openAddInvoice(null);
+    if (typeof openAddInvoice === 'function') openAddInvoice();
   }
 
   function drawInvoicesPage(root) {

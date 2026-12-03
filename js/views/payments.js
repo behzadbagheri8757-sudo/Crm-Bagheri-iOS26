@@ -186,9 +186,8 @@
       .join('');
   }
 
-  /* v169: no separate customer sheet — the customer is chosen inside the payment sheet itself. */
   function openNewPaymentPicker() {
-    openAddTransaction(null);
+    if (typeof openAddTransaction === 'function') openAddTransaction();
   }
 
   // فیلترهای ثانویه (برگشت / تخفیف / تامین‌کننده) داخل برگهٔ فیلتر هستند، نه سگمنت.
