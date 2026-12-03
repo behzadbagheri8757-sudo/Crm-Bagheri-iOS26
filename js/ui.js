@@ -1317,23 +1317,6 @@ function openSheet(html, opts){
     const frag = document.createDocumentFragment();
     Array.from(tmp.childNodes).forEach(function(n){ frag.appendChild(n); });
     existingGenericSheet.appendChild(frag);
-    // v169: when a sheet is swapped in place (e.g. customer chosen inside the same sheet),
-    // keep the dirty-form guard that the new form asked for.
-    if(opts.dirtyCheck){
-      // Fresh dirty state only when this sheet becomes a dirty-checked form for the first time
-      // (e.g. chooser -> form). Re-renders of an existing form keep the user's dirty flag.
-      if(existingGenericSheet.dataset.dirtyCheck !== '1'){
-        existingGenericSheet.dataset.dirtyCheck = '1';
-        existingGenericSheet.dataset.dirty = '0';
-      }
-      // Listeners are installed once per sheet element, never per swap.
-      if(existingGenericSheet.dataset.dirtyListener !== '1'){
-        existingGenericSheet.dataset.dirtyListener = '1';
-        const markDirtyInPlace = function(){ existingGenericSheet.dataset.dirty = '1'; _syncDirtyBeforeUnload(); };
-        existingGenericSheet.addEventListener('input', markDirtyInPlace);
-        existingGenericSheet.addEventListener('change', markDirtyInPlace);
-      }
-    }
     const nextHeading = existingGenericSheet.querySelector('h1,h2,h3,[data-sheet-title]');
     if(nextHeading){
       if(!nextHeading.id) nextHeading.id = 'sheet-title-' + uid();
@@ -1463,34 +1446,4 @@ function chartSmoothPath(coords){
     d += ' C ' + (x0 + h3).toFixed(2) + ' ' + (y0 + t[k] * h3).toFixed(2) + ' ' + (x1 - h3).toFixed(2) + ' ' + (y1 - t[k+1] * h3).toFixed(2) + ' ' + x1.toFixed(2) + ' ' + y1.toFixed(2);
   }
   return d;
-}
-
-/* v169 — انتخاب مشتری «داخل همان شیت» به‌جای باز کردن یک شیت جدا.
-   مشتری که انتخاب شد، همان شیت با فرم اصلی (فاکتور/دریافت/ویزیت/چک) جایگزین می‌شود.
-   onPick با تأخیر صفر اجرا می‌شود تا رویداد change فعلی وارد فرم جدید نشود. */
-function openCustomerChooser(title, onPick, opts){
-  opts = opts || {};
-  const all = Array.isArray(opts.customers)
-    ? opts.customers
-    : ((typeof data !== 'undefined' && data && data.customers) ? data.customers : []);
-  if(!all.length){
-    openSheet('<h3>مشتری ندارید</h3><div class="empty">اول از بخش مشتریان، یک مشتری ثبت کنید.</div>' +
-      '<div class="btn-row"><a class="btn secondary" href="#/customers">رفتن به مشتریان</a></div>');
-    return;
-  }
-  const list = all.filter(function(c){ return opts.includeInactive || c.active !== false; })
-    .slice().sort(function(a,b){ return (a.name||'').localeCompare(b.name||'','fa'); });
-  const options = list.map(function(c){ return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
-  openSheet(
-    '<h3>' + esc(title) + '</h3>' +
-    '<div class="field"><label>مشتری</label><select id="cust-chooser"><option value="">— انتخاب مشتری —</option>' + options + '</select></div>' +
-    (opts.note ? '<div class="empty" style="padding:0 0 8px;text-align:right;font-size:.78rem;">' + esc(opts.note) + '</div>' : '')
-  );
-  const sel = document.getElementById('cust-chooser');
-  if(!sel) return;
-  sel.addEventListener('change', function(){
-    const cid = sel.value;
-    if(!cid) return;
-    setTimeout(function(){ onPick(cid); }, 0);
-  });
 }

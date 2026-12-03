@@ -906,9 +906,100 @@ const TX_METHOD_CHIPS = [
   { value:'discount', label:'تخفیف' },
   { value:'return', label:'برگشت از فروش' },
 ];
+/* Shared in-form customer selector. The customer gate is the initial state of each
+   add form; it performs no customer calculations and creates no business records.
+   Changing a selected customer starts a fresh form execution boundary. */
+function activeFormCustomers(){
+  return (data.customers||[]).filter(c=>c && c.active!==false)
+    .slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'','fa'));
+}
+function formCustomerOptionsHtml(selectedId){
+  const active=activeFormCustomers();
+  const selected=(data.customers||[]).find(c=>c && c.id===selectedId);
+  const inactiveOption=selected && selected.active===false && !active.some(c=>c.id===selectedId)
+    ? `<option value="${esc(selected.id)}" selected disabled>${esc(selected.name||'—')} · غیرفعال</option>` : '';
+  return inactiveOption + active.map(c=>`<option value="${esc(c.id)}" ${c.id===selectedId?'selected':''}>${esc(c.name||'—')}</option>`).join('');
+}
+function formCustomerSectionHtml(cid, formType){
+  const customer=(data.customers||[]).find(c=>c && c.id===cid) || null;
+  return `<section class="form-customer-picker" data-form-customer="${esc(formType)}">
+    <div class="q-title">انتخاب مشتری</div>
+    <div class="field"><label for="form-customer-select">مشتری</label>
+      <select id="form-customer-select"><option value="">انتخاب مشتری…</option>${formCustomerOptionsHtml(cid)}</select>
+    </div>
+    <div class="sub" id="form-customer-meta">${customer?esc([customer.ownerName,customer.phone,customer.region].filter(Boolean).join(' · ')||'مشتری انتخاب‌شده'):''}</div>
+  </section>`;
+}
+function openNoCustomerForm(formType, opts){
+  // The real form, shown without a customer: same title, same picker, same section order, all
+  // customer-bound controls disabled. This path reads no balances, invoices, promises, behavior
+  // or computation context. Choosing a customer rebuilds the real form with that cid.
+  const TITLES={payment:'ثبت تراکنش', visit:'ثبت ویزیت', invoice:'فاکتور جدید'};
+  const hasActive=activeFormCustomers().length>0;
+  const shellBody = formType==='payment'
+    ? `<div class="q-block"><div class="q-title">روش پرداخت</div><div class="chip-wrap">${TX_METHOD_CHIPS.map(o=>`<button type="button" class="chip-opt" disabled>${esc(o.label)}</button>`).join('')}</div></div>`
+    : formType==='visit'
+    ? `<div style="display:flex;gap:8px;"><div class="field" style="flex:1;"><label>تاریخ</label><input type="text" disabled placeholder="—"></div><div class="field" style="flex:1;"><label>ساعت</label><input type="text" disabled placeholder="—"></div></div>`+
+      `<div class="q-block"><div class="q-title">نوع ویزیت</div><div class="chip-wrap">${['ویزیت عادی','سرکشی','فروشگاه بسته بود'].map(l=>`<button type="button" class="chip-opt" disabled>${esc(l)}</button>`).join('')}</div></div>`
+    : `<div class="field"><label>تاریخ فاکتور</label><input type="text" disabled placeholder="—"></div>`+
+      `<div class="btn-row"><button type="button" class="btn secondary" disabled>افزودن ردیف</button></div>`;
+  const saveId = formType==='payment'?'save-tx':formType==='visit'?'save-visit':'save-invoice';
+  openSheet(`<h3>${TITLES[formType]}</h3>${formCustomerSectionHtml('',formType)}${shellBody}`+
+    (hasActive?'':'<div class="empty">مشتری فعال برای انتخاب وجود ندارد. ابتدا از بخش مشتریان، یک مشتری فعال ثبت کنید.</div>')+
+    `<div class="btn-row"><button type="button" class="btn" id="${saveId}" disabled>ثبت</button></div>`,{dirtyCheck:false});
+  resetFormSheetDirty();
+  applyFormCustomerGate(false);
+  const select=document.getElementById('form-customer-select');
+  if(!select) return;
+  select.addEventListener('change',()=>{
+    const nextId=select.value;
+    if(!nextId || !activeFormCustomers().some(c=>c.id===nextId)){ select.value=''; return; }
+    // Nothing has been entered in the shell, so no confirmation is needed; the real form is rebuilt with the new cid.
+    closeModal();
+    if(formType==='invoice') openAddInvoice(nextId, {});
+    else if(formType==='payment') openAddTransaction(nextId, {});
+    else openAddVisit(nextId);
+  });
+}
+function bindFormCustomerChange(formType, cid, hasChanges, restart){
+  const select=document.getElementById('form-customer-select');
+  if(!select) return;
+  select.addEventListener('change',()=>{
+    const nextId=select.value;
+    if(!nextId || nextId===cid) return;
+    if(!activeFormCustomers().some(c=>c.id===nextId)){ select.value=cid; return; }
+    if(hasChanges && hasChanges()){
+      const ok=window.confirm('با تغییر مشتری، تمام اطلاعات واردشده در این فرم پاک می‌شود. ادامه می‌دهید؟');
+      if(!ok){ select.value=cid; return; }
+    }
+    closeModal();
+    restart(nextId);
+  });
+}
+
+function formHasCustomer(cid){
+  return !!cid && (data.customers||[]).some(c=>c && c.id===cid);
+}
+function resetFormSheetDirty(){
+  // A gate may be rendered in place over a sheet with active dirty-checking; it must never inherit that state.
+  const sheet=document.querySelector('#modalRoot .sheet');
+  if(sheet){ sheet.dataset.dirtyCheck='0'; sheet.dataset.dirty='0'; }
+  if(typeof _syncDirtyBeforeUnload==='function') _syncDirtyBeforeUnload();
+}
+function applyFormCustomerGate(hasCustomer){
+  // Defense in depth: without a bound customer, every form control except the picker and the close button is disabled.
+  if(hasCustomer) return;
+  const sheet=document.querySelector('#modalRoot .sheet');
+  if(!sheet) return;
+  sheet.querySelectorAll('button, input, select, textarea').forEach(el=>{
+    if(el.id==='closeX' || el.closest('.form-customer-picker')) return;
+    el.disabled=true;
+  });
+}
+
 function openAddTransaction(cid, opts){
   opts = opts || {};
-  if(!cid){ openCustomerChooser('ثبت دریافت', function(c){ openAddTransaction(c, opts); }, {note:'پرداخت به تامین‌کننده از صفحه همان تامین‌کننده ثبت می‌شود.'}); return; }
+  if(!formHasCustomer(cid)){ openNoCustomerForm('payment',opts); return; }
   // وعدهٔ پرداخت: اگر از «دریافت شد» آمده باشیم promiseId داریم؛ وگرنه اگر مشتری وعدهٔ فعال دارد،
   // یک سوییچ (پیش‌فرض روشن) می‌پرسد این پرداخت همان وعده را انجام می‌دهد یا نه.
   // بدون وعده، رفتار این تابع دقیقاً مثل قبل است.
@@ -1025,6 +1116,7 @@ function openAddTransaction(cid, opts){
   function renderSheet(){
     openSheet(`
       <h3>ثبت تراکنش</h3>
+      ${formCustomerSectionHtml(cid,'payment')}
       <div class="q-block">
         <div class="q-title">روش پرداخت</div>
         <div class="chip-wrap">${TX_METHOD_CHIPS.filter(o=>!promiseForced || PROMISE_METHODS.includes(o.value)).map(o=>`<button type="button" class="chip-opt${method===o.value?' selected':''}" data-tx-method="${esc(o.value)}">${esc(o.label)}</button>`).join('')}</div>
@@ -1038,7 +1130,9 @@ function openAddTransaction(cid, opts){
         <div class="btn-row"><button class="btn" id="save-tx">ثبت</button></div>
       ` : ''}
     `, {dirtyCheck:true});
+    applyFormCustomerGate(formHasCustomer(cid));
 
+    bindFormCustomerChange('payment',cid,()=>!!(method || amountStr || noteStr || returnRows.length || selectedInvoiceId || dateStr!==todayISO()),nextId=>openAddTransaction(nextId,{}));
     document.querySelectorAll('[data-tx-method]').forEach(btn=>{
       btn.addEventListener('click', ()=>{
         const sheetEl = btn.closest('.sheet');
@@ -1122,6 +1216,7 @@ function openAddTransaction(cid, opts){
     });
 
     document.getElementById('save-tx').addEventListener('click', async (e)=>{
+      if(!formHasCustomer(cid)){ showToast('ابتدا مشتری را انتخاب کنید'); return; }
       await withSubmitGuard(e.currentTarget, async ()=>{
         const amount = parseFloat(faToEnDigits(amountStr))||0;
         const date = dateStr || todayISO();
@@ -1312,7 +1407,6 @@ function openEditStandalonePayment(cid, paymentId){
 }
 
 function openAddCheck(cid){
-  if(!cid){ openCustomerChooser('ثبت چک', function(c){ openAddCheck(c); }); return; }
   openSheet(`
     <h3>ثبت چک جدید</h3>
     <div class="field"><label>شماره سری</label><input id="f-check-series" autocomplete="off"></div>
@@ -1858,7 +1952,7 @@ window.BagheriPresent = (function () {
 })();
 
 function openAddVisit(cid){
-  if(!cid){ openCustomerChooser('ثبت ویزیت', function(c){ openAddVisit(c); }); return; }
+  if(!formHasCustomer(cid)){ openNoCustomerForm('visit'); return; }
   const KIND_CHIPS = [
     { value: 'normal', label: 'ویزیت عادی' },
     { value: 'checkin', label: 'سرکشی' },
@@ -2048,6 +2142,7 @@ function openAddVisit(cid){
 
   openSheet(
     '<h3>ثبت ویزیت</h3>' +
+    formCustomerSectionHtml(cid,'visit') +
     visitPreHtml +
     '<div style="display:flex;gap:8px;">' +
       '<div class="field" style="flex:1;"><label>تاریخ</label>' + shamsiDateInputHTML('f-date', todayISO()) + '</div>' +
@@ -2067,6 +2162,7 @@ function openAddVisit(cid){
       '<button type="button" class="btn secondary" id="save-visit-invoice" style="display:none;">ثبت و ایجاد فاکتور</button>' +
     '</div>'
   , {dirtyCheck:true});
+  applyFormCustomerGate(formHasCustomer(cid));
 
   const state = {
     kind: null,
@@ -2082,6 +2178,7 @@ function openAddVisit(cid){
     pendingFrom: 'list',
     step: 'kind'
   };
+  bindFormCustomerChange('visit',cid,()=>!!(state.kind || state.offeredProducts.length || state.note || state.nextAction || state.nextVisitDate || (document.getElementById('f-date') && document.getElementById('f-date').value!==todayISO()) || (document.getElementById('f-time') && document.getElementById('f-time').value!==nowHHMM())),nextId=>openAddVisit(nextId));
   const nextActionEl = document.getElementById('f-next-action');
   if (nextActionEl) {
     nextActionEl.addEventListener('change', function () {
@@ -2651,6 +2748,7 @@ function openAddVisit(cid){
   }
 
   document.getElementById('save-visit').addEventListener('click', function (e) {
+    if(!formHasCustomer(cid)){ showToast('ابتدا مشتری را انتخاب کنید'); return; }
     withSubmitGuard(e.currentTarget, function () {
       return persistVisit(false);
     });
@@ -2793,7 +2891,6 @@ function openInvoiceDetail(invId, cid){
 }
 
 function openAddInvoice(cid, opts){
-  if(!cid){ openCustomerChooser('فاکتور جدید', function(c){ openAddInvoice(c, opts); }); return; }
   openInvoiceForm(cid, null, opts);
 }
 
@@ -2808,6 +2905,10 @@ function openEditInvoice(invId, cid){
 }
 
 function openInvoiceForm(cid, editInv, opts){
+  if(!formHasCustomer(cid) && !editInv){ openNoCustomerForm('invoice',opts||{}); return; }
+  // Edit without a bound customer id: the invoice itself is the source of truth for its customer.
+  if(!formHasCustomer(cid) && editInv) cid = editInv.customerId;
+  if(!formHasCustomer(cid)){ showToast('مشتری این فاکتور پیدا نشد'); return; }
   if(data.products.length===0){
     openSheet(`<h3>اول جنس اضافه کن</h3><div class="empty">برای ${editInv?'ویرایش':'ثبت'} فاکتور، حداقل یک جنس باید تو تب «اجناس و انبار» ثبت شده باشه.</div>`);
     return;
@@ -3326,6 +3427,7 @@ function openInvoiceForm(cid, editInv, opts){
 
           <div class="inv-section inv-customer-section">
             <h2 class="inv-section-title">مشخصات مشتری</h2>
+            ${formCustomerSectionHtml(cid,'invoice')}
             <div class="inv-customer-context">
               <div class="inv-customer-info">
                 <div class="inv-customer-name">${custDisplay}</div>
@@ -3485,6 +3587,7 @@ function openInvoiceForm(cid, editInv, opts){
         </div>
       </div>
     `, {dirtyCheck:true});
+    applyFormCustomerGate(formHasCustomer(cid));
     const invoiceBottomNav = document.getElementById('bottom-nav');
     if (invoiceBottomNav && invoiceBottomNav.dataset.invoiceHiddenPrev == null) { invoiceBottomNav.dataset.invoiceHiddenPrev = invoiceBottomNav.hidden ? '1' : '0'; invoiceBottomNav.hidden = true; }
     // Presentation-only: the sheet's generic close-x (from openSheet) is
@@ -3519,6 +3622,8 @@ function openInvoiceForm(cid, editInv, opts){
     // amounts stay visible after every re-render (e.g. switching the discount type).
     updateInvPaymentTotal();
     updateSummary();
+    if(editInv){ const lockedCustomerSelect=document.getElementById('form-customer-select'); if(lockedCustomerSelect) lockedCustomerSelect.disabled=true; }
+    else bindFormCustomerChange('invoice',cid,()=>rows.some(r=>r.productId || Number(r.qty)!==1 || Number(r.price)!==0 || Number(r.discount)>0) || cashPaid>0 || cardPaid>0 || transferPaid>0 || checkAmount>0 || Number(discount)>0 || invoiceDateStr!==todayISO() || invoiceDueEnabled || !!String(invoiceBuyerName||'').trim(),nextId=>openAddInvoice(nextId,{}));
     // No-Purchase Reason chips (re-bound after every renderSheet rebuild)
     if(typeof bindNoPurchasePrompt === 'function') bindNoPurchasePrompt(cid);
 
@@ -4065,6 +4170,7 @@ function openProductDrop(idx){
 
     document.getElementById('save-invoice').addEventListener('click', async (e)=>{
       const btn = e.currentTarget;
+      if(!formHasCustomer(cid)){ showToast('ابتدا مشتری را انتخاب کنید'); return; }
       if(btn.disabled) return; // جلوگیری از ثبت دوباره با کلیک سریع/پی‌درپی
       btn.disabled = true;
       const date = document.getElementById('f-date').value || todayISO();
