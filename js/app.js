@@ -908,6 +908,7 @@ const TX_METHOD_CHIPS = [
 ];
 function openAddTransaction(cid, opts){
   opts = opts || {};
+  if(!cid){ openCustomerChooser('ثبت دریافت', function(c){ openAddTransaction(c, opts); }, {note:'پرداخت به تامین‌کننده از صفحه همان تامین‌کننده ثبت می‌شود.'}); return; }
   // وعدهٔ پرداخت: اگر از «دریافت شد» آمده باشیم promiseId داریم؛ وگرنه اگر مشتری وعدهٔ فعال دارد،
   // یک سوییچ (پیش‌فرض روشن) می‌پرسد این پرداخت همان وعده را انجام می‌دهد یا نه.
   // بدون وعده، رفتار این تابع دقیقاً مثل قبل است.
@@ -1311,6 +1312,7 @@ function openEditStandalonePayment(cid, paymentId){
 }
 
 function openAddCheck(cid){
+  if(!cid){ openCustomerChooser('ثبت چک', function(c){ openAddCheck(c); }); return; }
   openSheet(`
     <h3>ثبت چک جدید</h3>
     <div class="field"><label>شماره سری</label><input id="f-check-series" autocomplete="off"></div>
@@ -1856,6 +1858,7 @@ window.BagheriPresent = (function () {
 })();
 
 function openAddVisit(cid){
+  if(!cid){ openCustomerChooser('ثبت ویزیت', function(c){ openAddVisit(c); }); return; }
   const KIND_CHIPS = [
     { value: 'normal', label: 'ویزیت عادی' },
     { value: 'checkin', label: 'سرکشی' },
@@ -2790,6 +2793,7 @@ function openInvoiceDetail(invId, cid){
 }
 
 function openAddInvoice(cid, opts){
+  if(!cid){ openCustomerChooser('فاکتور جدید', function(c){ openAddInvoice(c, opts); }); return; }
   openInvoiceForm(cid, null, opts);
 }
 
