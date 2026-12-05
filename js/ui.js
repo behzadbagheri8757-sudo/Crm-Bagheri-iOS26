@@ -1326,7 +1326,7 @@ function openSheet(html, opts){
       existingGenericSheet.removeAttribute('aria-labelledby');
       existingGenericSheet.setAttribute('aria-label', 'پنجرهٔ محاوره‌ای');
     }
-    return;
+    return existingGenericSheet;
   }
 
   // Invoice V6 re-renders its form when a row is added/removed or a payment
@@ -1342,12 +1342,13 @@ function openSheet(html, opts){
     tmp.innerHTML = html;
     const next = tmp.firstElementChild;
     if(next && next.classList.contains('inv-sheet-v2')){
+      const hostSheet = existingInvoiceSheet.closest('.sheet');
       existingInvoiceSheet.replaceWith(next);
       requestAnimationFrame(function(){
         const body = document.querySelector('#modalRoot .sheet.inv-sheet-host .inv-body');
         if(body) body.scrollTop = oldScrollTop;
       });
-      return;
+      return hostSheet;
     }
   }
   if(_modalHideTimer){ clearTimeout(_modalHideTimer); _modalHideTimer = null; }
@@ -1420,6 +1421,7 @@ function openSheet(html, opts){
   }, {passive:false});
   document.getElementById('closeX').addEventListener('click', async function(){ if(await window.__requestAppExit('close')) closeModal(); });
   bindSheetDragToDismiss(sheet, sheet.querySelector('.sheet-handle'), async function(){ if(await window.__requestAppExit('drag')) closeModal(); });
+  return sheet;
 }
 
 
