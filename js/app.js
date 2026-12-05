@@ -922,12 +922,15 @@ function formCustomerOptionsHtml(selectedId){
 }
 function formCustomerSectionHtml(cid, formType){
   const customer=(data.customers||[]).find(c=>c && c.id===cid) || null;
+  // The invoice already shows the selected customer in its own card, so its
+  // meta line is hidden (kept in the DOM because it is part of this markup).
+  const metaText = customer ? esc([customer.ownerName,customer.phone,customer.region].filter(Boolean).join(' · ')) : '';
+  const metaHidden = (formType==='invoice' || !metaText) ? ' hidden' : '';
   return `<section class="form-customer-picker" data-form-customer="${esc(formType)}">
-    <div class="q-title">انتخاب مشتری</div>
     <div class="field"><label for="form-customer-select">مشتری</label>
       <select id="form-customer-select"><option value="">انتخاب مشتری…</option>${formCustomerOptionsHtml(cid)}</select>
     </div>
-    <div class="sub" id="form-customer-meta">${customer?esc([customer.ownerName,customer.phone,customer.region].filter(Boolean).join(' · ')||'مشتری انتخاب‌شده'):''}</div>
+    <div class="sub" id="form-customer-meta"${metaHidden}>${metaText}</div>
   </section>`;
 }
 // Render the selected-customer form inside the sheet captured when the
@@ -1012,6 +1015,8 @@ function openCustomerFirstForm(formType, opts){
   const presentedSheet=openSheet(formBody+emptyNotice,{dirtyCheck:false});
   if(formType==='invoice'){
     if(presentedSheet) presentedSheet.classList.add('inv-sheet-host');
+  } else if(presentedSheet){
+    presentedSheet.classList.add('form-sheet');
     const nav=document.getElementById('bottom-nav');
     if(nav && nav.dataset.invoiceHiddenPrev==null){ nav.dataset.invoiceHiddenPrev=nav.hidden?'1':'0'; nav.hidden=true; }
     const overlay=document.getElementById('overlay');
@@ -1183,7 +1188,7 @@ function openAddTransaction(cid, opts){
       ` : ''}
     `;
     if(opts._inPlaceCustomerActivation){ if(!renderInPlaceFormOrNotify(paymentHtml,{dirtyCheck:true},opts)) return; }
-    else openSheet(paymentHtml,{dirtyCheck:true});
+    else { const s=openSheet(paymentHtml,{dirtyCheck:true}); if(s) s.classList.add('form-sheet'); }
 
     bindFormCustomerChange('payment',cid,()=>!!(amountStr || noteStr || returnRows.length || selectedInvoiceId || dateStr!==todayISO()),nextId=>openAddTransaction(nextId,{_inPlaceCustomerActivation:true,_presentedSheet:(opts&&opts._presentedSheet)||null}));
     document.querySelectorAll('[data-tx-method]').forEach(btn=>{
@@ -2215,7 +2220,7 @@ function openAddVisit(cid, opts){
       '<button type="button" class="btn secondary" id="save-visit-invoice" style="display:none;">ثبت و ایجاد فاکتور</button>' +
     '</div>';
   if(opts._inPlaceCustomerActivation){ if(!renderInPlaceFormOrNotify(visitFormHtml,{dirtyCheck:true},opts)) return; }
-  else openSheet(visitFormHtml,{dirtyCheck:true});
+  else { const s=openSheet(visitFormHtml,{dirtyCheck:true}); if(s) s.classList.add('form-sheet'); }
 
   const state = {
     kind: null,
