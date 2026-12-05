@@ -822,3 +822,11 @@ input.has-input-clear.has-input-clear-sm{padding-inline-end:26px !important;}
 /* مشتریان بالقوه (متفرقهٔ اسم‌دار): بخش جدا در انتهای فهرست کامل؛ در شمارش اصلی نمی‌آیند */
 .customer-potential-section { margin-top: 18px; padding-top: 6px; border-top: 1px dashed rgba(128,128,128,.35); }
 .customer-potential-head { font-size: .82rem; opacity: .7; padding: 6px 4px 4px; }
+
+/* v173b — customer-first and cid forms share one sheet size and one field layout.
+   Fieldsets get no native frame; time/date inputs cannot push past their field. */
+.sheet.form-sheet{min-height:min(72dvh,620px);}
+.sheet.form-sheet fieldset{border:0;padding:0;margin:0;min-width:0;}
+.sheet.form-sheet .field{min-width:0;}
+.sheet.form-sheet .field input,.sheet.form-sheet .field select{width:100%;min-width:0;max-width:100%;box-sizing:border-box;}
+.sheet.form-sheet input[type="time"]{-webkit-appearance:none;appearance:none;}
