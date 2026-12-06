@@ -9,6 +9,7 @@
 
 /* CHANGED: v164 -> v167 — check due-date visibility, payment-sheet date-field styling, and week-grid calendar routing for all check dates. */
 /* CHANGED: v163 -> v164 — expanded customer/supplier check metadata, native invoice payment sheet, and bounced-check receivable reversal. */
+/* CHANGED: v172 -> v173 — in-place customer activation: the presented sheet is captured once and passed to every activation (no DOM fallback); no fallback sheet, failure shows a toast and opens nothing; dirty listeners bind after the selection event so picking a customer no longer marks the form dirty. No financial, stock, data or storage logic changed. */
 /* CHANGED: v156 -> v157 — named one-off customer identity, conversion and migration workflows; existing shell assets changed, so the offline cache must refresh. No new shell paths. */
 /* CHANGED: v56 -> v57 (More bottom sheet converted to a dedicated full-page
    SPA route #/more. New view js/views/more.js added to the precache list;
@@ -89,7 +90,7 @@
 /* CHANGED: v157 -> v158 — Hide named one-off identities below the four-valid-invoice threshold across dashboard surfaces; move legacy migration lookup into the searched one-off customer section. */
 /* CHANGED: v159 -> v160 — Named One-Off UI/UX: potential-customer wording/badge, buyer input touch target and live identity feedback, styled legacy-history action. */
 /* CHANGED: v161 -> v162 — route scroll-restoration fixes; router asset refresh only. */
-const CACHE_NAME = 'baqeri-shell-v174';
+const CACHE_NAME = 'baqeri-shell-v175';
 
 /* CHANGED: v117 -> v118 — Restored unified section-heading styling from the blue patch on top of the product purchase-history baseline. No prospect-evaluation UX, segment, data, schema or business-logic changes. */
 
@@ -168,6 +169,7 @@ const PRECACHE_URLS = [
   './js/intelligence/seasonality.js',
   './js/intelligence/interpretation.js',
   './js/intelligence/signals.js',
+  './js/intelligence/alert_policy.js',
   './js/intelligence/sku_intelligence.js',
   './js/intelligence/risk.js',
   './js/intelligence/priority.js',
