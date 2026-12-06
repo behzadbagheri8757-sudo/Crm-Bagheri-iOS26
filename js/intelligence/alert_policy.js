@@ -44,9 +44,42 @@ const STOP_CATS = new Set(['KEY_PRODUCT_LOST','KEY_PRODUCT_LOST_WATCH','LINE_DRO
 const LINE_CATS = new Set(['LINE_DROP','LINE_DROP_WATCH']);
 const CHANGE_CATS = new Set(['SKU_FREQUENCY_DROP','SKU_FREQUENCY_DROP_WATCH','SKU_QUANTITY_DROP','SKU_QUANTITY_DROP_WATCH','COMBINED_SKU_DETERIORATION','COMBINED_SKU_WATCH','MULTI_SKU_DECLINE']);
 const DELAY_CATS = new Set(['SKU_DELAY','SKU_DELAY_WATCH']);
+const VISIT_CATS = new Set(['VISIT_CONVERSION_LOW','CONSECUTIVE_NO_ORDER']);
 const VOLUME_CATS = new Set(['PURCHASE_DECLINE_SEVERE','PURCHASE_DECLINE_MILD','BASKET_SHRINK','BASKET_SHRINK_WATCH','BEHIND_PATTERN','BEHIND_PATTERN_WATCH']);
 const prio = c => { const i = PRIORITY.findIndex(g => g.includes(c)); return i < 0 ? 99 : i; };
 const DAY = 864e5;
+const DEFAULTS = {
+  bulkOn: true, bulkMult: 2.5,
+  pauseOn: true, regMinInv: 4, regWindow: 180, regCv: 0.5, pauseGapMin: 21, pauseReturnDays: 7,
+  shareMin: 0.03, shareWindow: 180,
+};
+function cvOf(arr) { const m = arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : 0; if (!m) return 99; const sd = Math.sqrt(arr.reduce((a,b)=>a+(b-m)**2,0)/arr.length); return sd/m; }
+function customerState(ctx, C) {
+  const now = d2(ctx.today);
+  const inv = ctx.invoices.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const dts = inv.map(i=>i.date);
+  const st = { paused: false, returned: false, regular: false, cv: null, lastGap: null, sinceLastInv: null };
+  if (!C.pauseOn || dts.length < 3) return st;
+  const lastDate = dts[dts.length-1];
+  st.lastGap = (d2(lastDate) - d2(dts[dts.length-2])) / DAY;
+  st.sinceLastInv = (now - d2(lastDate)) / DAY;
+  const gapsOf = arr => { const g = []; for (let i = 1; i < arr.length; i++) g.push((d2(arr[i]) - d2(arr[i-1])) / DAY); return g; };
+  const inWin = arr => arr.filter(d => (now - d2(d)) / DAY <= C.regWindow);
+  const regAll = inWin(dts); const cvAll = cvOf(gapsOf(regAll));
+  if (st.sinceLastInv > C.pauseGapMin && regAll.length >= C.regMinInv && cvAll <= C.regCv) { st.paused = true; st.regular = true; st.cv = cvAll; }
+  const before = inWin(dts.slice(0, -1)); const cvB = cvOf(gapsOf(before));
+  if (st.lastGap >= C.pauseGapMin && st.sinceLastInv <= C.pauseReturnDays && before.length >= C.regMinInv && cvB <= C.regCv) { st.returned = true; st.regular = true; st.cv = cvB; }
+  return st;
+}
+function shareOf(ctx, famIds, C) {
+  const now = d2(ctx.today), W = C.shareWindow * DAY;
+  let fam = 0, all = 0;
+  for (const i of ctx.invoices) {
+    const age = now - d2(i.date); if (age < 0 || age > W) continue;
+    for (const it of (i.items || [])) { if (!(it.qty > 0)) continue; const v = it.qty * (it.price || 0); all += v; if (famIds.has(it.productId)) fam += v; }
+  }
+  return all > 0 ? fam / all : 0;
+}
 // Documented exceptions (name-based overrides, NOT general rules). Each: customer, product, reason, createdAt, reviewAt.
 // Effect: the product's change alert is kept as "استثنای مستند — بررسی" instead of being removed by the CV / real-change gate.
 const EXCEPTIONS = [
@@ -67,8 +100,12 @@ function info(ctx, productId) {
     .map(i => { const its = (i.items||[]).filter(it => fam.has(it.productId) && it.qty > 0);
       return its.length ? { date: i.date, qty: its.reduce((s,it)=>s+it.qty,0), value: its.reduce((s,it)=>s+it.qty*(it.price||0),0) } : null; })
     .filter(Boolean);
+  const C0 = Object.assign({}, DEFAULTS, ctx.cfg || {});
+  const cyc = !C0.bulkOn ? ps : (() => { const qq = ps.map(p=>p.qty).sort((a,b)=>a-b); const mq = qq.length ? qq[Math.floor(qq.length/2)] : 0;
+    return ps.filter(p => !(mq > 0 && p.qty > C0.bulkMult * mq)); })();
+  const cycDates = cyc.map(p => p.date);
   const dates = ps.map(p => p.date);
-  const gaps = []; for (let i = 1; i < dates.length; i++) gaps.push((d2(dates[i]) - d2(dates[i-1])) / DAY);
+  const gaps = []; for (let i = 1; i < cycDates.length; i++) gaps.push((d2(cycDates[i]) - d2(cycDates[i-1])) / DAY);
   const sorted = [...gaps].sort((a,b)=>a-b);
   const median = sorted.length ? (sorted.length % 2 ? sorted[(sorted.length-1)/2] : (sorted[sorted.length/2-1]+sorted[sorted.length/2])/2) : null;
   const last = dates[dates.length-1] || null;
@@ -77,7 +114,8 @@ function info(ctx, productId) {
   const medQty = q.length ? q[Math.floor(q.length/2)] : 0;
   const mean = gaps.length ? gaps.reduce((a,b)=>a+b,0)/gaps.length : 0;
   const sd = gaps.length ? Math.sqrt(gaps.reduce((a,b)=>a+(b-mean)**2,0)/gaps.length) : 0;
-  return { fam, ps, count: ps.length, median, sinceLast, lastGap: gaps.length ? gaps[gaps.length-1] : null, medQty,
+  const realGaps = []; for (let i = 1; i < dates.length; i++) realGaps.push((d2(dates[i]) - d2(dates[i-1])) / DAY);
+  return { fam, ps, count: ps.length, median, sinceLast, lastGap: realGaps.length ? realGaps[realGaps.length-1] : null, medQty,
            gaps, cv: mean ? sd/mean : 99 };
 }
 function realChange(pi, ctx, kind) {
@@ -104,6 +142,8 @@ function valueDrop(pi, ctx) {
 }
 function applyPolicy(alerts, ctx, cfg = {}) {
   const log = [];
+  const C = Object.assign({}, DEFAULTS, cfg); ctx.cfg = C;
+  const st = customerState(ctx, C);
   if (ctx.customerName === 'متفرقه') return { kept: [], log: ['R0 non-customer'], survivors: new Set() };
   if (ctx.invoices.length < 4) return { kept: [], log: ['R1 history<4'], survivors: new Set() };
   const names = ctx.products.map(p => p.name).sort((a,b)=>b.length-a.length);
@@ -124,6 +164,11 @@ function applyPolicy(alerts, ctx, cfg = {}) {
       } else if (pi.count < 3) { a.mentions.delete(m); log.push(`R3 ${m} family purchases=${pi.count}`); continue; }
 
       if (pi.sinceLast != null && pi.sinceLast <= 7) { a.mentions.delete(m); log.push(`R4 ${m} recent ${Math.round(pi.sinceLast)}d`); continue; }
+      if (C.shareMin > 0 && !exceptionFor(ctx.customerName, m)) {
+        const sh = shareOf(ctx, pi.fam, C);
+        if (sh < C.shareMin) { a.mentions.delete(m); log.push(`S1 ${m} share ${(sh*100).toFixed(1)}% < ${(C.shareMin*100).toFixed(0)}%`); continue; }
+        gates.push(`share ${(sh*100).toFixed(1)}%`);
+      }
 
       if (LINE_CATS.has(a.category)) {                                                    // C2
         if (pi.median == null || !(pi.sinceLast > 1.5 * pi.median)) { a.mentions.delete(m); log.push(`C2 ${m} line-drop not overdue`); continue; }
@@ -158,14 +203,19 @@ function applyPolicy(alerts, ctx, cfg = {}) {
       else owner[m] = a.category;
     }
   }
-  const kept = []; let volume = false;
+  const kept = []; let volume = false; let pauseShown = false;
   for (const a of ordered) {
     if (PRODUCT_CATS.has(a.category)) {
       if (!a.mentions.size) continue;
       let cat = DELAY_CATS.has(a.category) ? 'DELAY_CHECK' : (a.advisory || a.category);
       if (a.category === 'MULTI_SKU_DECLINE' && a.advisory) cat = a.advisory;
       kept.push({ category: cat, products: [...a.mentions], reason: a.reason, gates: a.gates, _src: a._src });
-    } else if (VOLUME_CATS.has(a.category)) {
+    } else if (VOLUME_CATS.has(a.category) || VISIT_CATS.has(a.category)) {
+      if (st.paused || st.returned) {
+        if (!pauseShown) { pauseShown = true; kept.push({ category: 'PAUSE_CHECK', products: [], reason: a.reason, gates: [st.paused ? 'paused' : 'returned from pause'], _src: a._src }); }
+        log.push(`P1 ${a.category} replaced by PAUSE_CHECK`); continue;
+      }
+      if (VISIT_CATS.has(a.category)) { kept.push({ category: a.category, products: [], reason: a.reason, gates: [], _src: a._src }); continue; }
       if (volume) { log.push(`R7 extra volume ${a.category}`); continue; }
       volume = true; kept.push({ category: 'ACCOUNT_VOLUME', products: [], reason: a.reason, gates: ['account-level volume (no relative rule in v1.2)'], _src: a._src });
     } else kept.push({ category: a.category, products: [], reason: a.reason, gates: [], _src: a._src });
@@ -194,8 +244,8 @@ function applyPolicy(alerts, ctx, cfg = {}) {
     const watchCands = watches || [];
     const all = [...sigCands.map(s => ({ category: s.category, reason: s.reason || '', _kind: 'signal', _obj: s })),
                  ...watchCands.map(w => ({ category: w.category, reason: w.reason || '', _kind: 'watch', _obj: w }))];
-    const ctx = { products: env.products || [], invoices: env.invoices || [], today: env.today, customerName: env.customerName };
-    const r = applyPolicy(all, ctx);
+    const ctx = { products: env.products || [], invoices: env.invoices || [], today: env.today, customerName: env.customerName, cfg: env.cfg || {} };
+    const r = applyPolicy(all, ctx, env.cfg || {});
     // Map each approved object -> the object the app should show (same object if nothing was pruned,
     // else a copy whose reason names only the products that survived the policy).
     const keepSignal = new Map(), keepWatch = new Map();
@@ -208,7 +258,7 @@ function applyPolicy(alerts, ctx, cfg = {}) {
       const origNames = names.filter(n => (orig.reason || '').includes(n));
       const survivingNames = (k.products || []);
       let repl = orig;
-      const ADV = { DELAY_CHECK: 'تأخیر خرید — بررسی کنید', LOW_FREQ_CHECK: 'کالای کم‌تکرار — بررسی کنید', VALUE_CHECK: 'کاهش ارزش خرید — بررسی کنید', STOP_CHECK: 'توقف احتمالی — بررسی کنید', EXCEPTION_CHECK: 'استثنای مستند — بررسی کنید' };
+      const ADV = { PAUSE_CHECK: 'مکث یا برگشت از مکث — بررسی کنید', DELAY_CHECK: 'تأخیر خرید — بررسی کنید', LOW_FREQ_CHECK: 'کالای کم‌تکرار — بررسی کنید', VALUE_CHECK: 'کاهش ارزش خرید — بررسی کنید', STOP_CHECK: 'توقف احتمالی — بررسی کنید', EXCEPTION_CHECK: 'استثنای مستند — بررسی کنید' };
       const advText = ADV[k.category];
       if (origNames.length && survivingNames.length && survivingNames.length < origNames.length) {
         const removed = origNames.filter(n => !survivingNames.includes(n));
@@ -219,5 +269,5 @@ function applyPolicy(alerts, ctx, cfg = {}) {
     }
     return { keepSignal, keepWatch, log: r.log };
   }
-  global.BagheriAlertPolicy = { apply, EXCEPTIONS, CHANGELOG };
+  global.BagheriAlertPolicy = { apply, EXCEPTIONS, CHANGELOG, _customerState: customerState, _DEFAULTS: DEFAULTS };
 })(typeof window !== 'undefined' ? window : globalThis);
