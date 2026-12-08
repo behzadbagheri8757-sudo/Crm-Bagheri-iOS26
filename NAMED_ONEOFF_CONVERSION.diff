@@ -1,0 +1,37 @@
+BAGHERI CRM v164 — خلاصه Diff معنایی
+
+js/models.js
++ isAggregateOneOffCustomer / isNamedOneOffCustomer
++ normalizeOneOffBuyerName (exact normalized match; no fuzzy merge)
++ isValidOneOffConversionInvoice / oneOffValidInvoiceCount / oneOffConversionEligible
+
+js/db.js + js/backup.js
++ normalize and validate oneOffType, conversionEventSeq, conversionDeferredAtEventSeq
+= CURRENT_SCHEMA_VERSION and DB_VERSION unchanged
+
+js/app.js
+- named buyer invoices remain on the aggregate customerId
++ resolve blank buyerName -> aggregate customerId
++ resolve named buyerName -> explicit existing account or new named one-off customerId
++ invoice-linked payments and checks follow the resolved customerId
++ create customer/invoice/linked money records under the existing snapshot + save rollback
++ increment conversion event only on saved invoice or visit
++ report and confirm legacy buyerName migration; move only invoice-linked money records
++ block migration when unlinked debtAllocations point to a candidate invoice
++ convert same customer record to oneOff=false without recreating ledger records
++ legacy buyer identity is read-only while editing; use migration review instead
+
+js/views/dashboard.js + css/app.css
++ «پیشنهاد تبدیل به مشتری» list with convert/defer actions
++ migration report and per-name approval surface
++ compact iOS-aligned styling
+
+payment/delivery promise modules
+~ preserve multi-person promise semantics for aggregate account only
+~ named one-off account uses its own customerId and normal single-customer promise semantics
+
+sw.js
+~ baqeri-shell-v156 -> baqeri-shell-v157
+
+Tests
++ tests/named-oneoff-conversion/run.js (25 focused domain assertions)

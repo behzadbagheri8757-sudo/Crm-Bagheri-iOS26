@@ -1,0 +1,754 @@
+--- a/css/visual-grammar-pages.css
++++ b/css/visual-grammar-pages.css
+@@ -1212,8 +1212,13 @@
+ html .inv-picker-empty{padding:28px 12px;text-align:center;font-size:14px;color:var(--vg-color-text-muted);}
+ 
+ /* ---- فاکتور: پنل روش دریافت زیر سگمنت (نه روی آن)، تا لنز و انتخاب دیده شوند ---- */
+-html .inv-sheet-v2 .inv-payment-backdrop{display:none;}
+-html .inv-sheet-v2 .inv-payment-panel{position:static;transform:none;left:auto;bottom:auto;width:auto;max-height:none;margin:0 0 12px;padding:14px 16px;border-radius:12px;background:var(--vg-color-surface);box-shadow:none;border:0.5px solid rgba(60,60,67,0.12);}
++html .inv-sheet-v2 .inv-payment-backdrop{display:block;position:fixed;inset:0;z-index:79;background:rgba(0,0,0,.42);}
++html .inv-sheet-v2 .inv-payment-panel{position:fixed;left:0;right:0;bottom:0;transform:translateY(0);width:100%;max-width:none;max-height:min(82vh,calc(100dvh - env(safe-area-inset-top,0px) - 12px));overflow:auto;margin:0;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px));border-radius:24px 24px 0 0;background:var(--vg-color-surface);box-shadow:0 -12px 40px rgba(0,0,0,.16);border:0;z-index:80;animation:invPaymentSheetIn .24s cubic-bezier(.2,.8,.2,1);}
++html .inv-sheet-v2 .inv-payment-grabber{width:36px;height:5px;border-radius:999px;background:var(--vg-color-text-muted);opacity:.38;margin:0 auto 16px;flex:none;}
++html .inv-sheet-v2 .inv-check-details{display:grid;grid-template-columns:1fr;gap:6px;margin:12px 0 14px;padding-top:12px;border-top:0.5px solid var(--vg-color-divider);}
++html .inv-sheet-v2 .inv-check-details label{font-size:12px;color:var(--vg-color-text-secondary);margin-top:5px;}
++html .inv-sheet-v2 .inv-check-details input,html .inv-sheet-v2 .inv-check-details textarea{box-sizing:border-box;width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--vg-color-border);border-radius:10px;background:var(--vg-color-surface-soft);color:var(--vg-color-text);font:inherit;font-size:16px;}
++@keyframes invPaymentSheetIn{from{transform:translateY(24px);opacity:.7}to{transform:translateY(0);opacity:1}}
+ html .inv-sheet-v2 .inv-payment-actions .inv-payment-action{min-height:52px;gap:2px;}
+ 
+ /* ---- فاکتور: ردیف «افزودن قلم جدید» به‌صورت ردیف iOS (هم‌راستا با ردیف‌های گروه) ---- */
+--- a/js/app.js
++++ b/js/app.js
+@@ -1313,23 +1313,35 @@
+ function openAddCheck(cid){
+   openSheet(`
+     <h3>ثبت چک جدید</h3>
+-    <div class="field"><label>شماره چک (اختیاری)</label><input id="f-num"></div>
++    <div class="field"><label>شماره سری</label><input id="f-check-series" autocomplete="off"></div>
++    <div class="field"><label>شماره سریال</label><input id="f-check-serial" inputmode="numeric" autocomplete="off"></div>
++    <div class="field"><label>شناسه صیادی (۱۶ رقم)</label><input id="f-check-sayad" inputmode="numeric" maxlength="16" autocomplete="off"></div>
++    <div class="field"><label>بانک صادرکننده</label><input id="f-check-bank" autocomplete="off"></div>
+     <div class="field"><label>مبلغ (تومان)</label><input id="f-amount" type="text" inputmode="decimal"></div>
+-    <div class="field"><label>تاریخ سررسید</label>${shamsiDateInputHTML('f-due', todayISO())}</div>
++    <div class="field"><label>تاریخ صدور</label>${shamsiDateInputHTML('f-check-issue', todayISO())}</div>
++    <div class="field"><label>تاریخ وصول</label>${shamsiDateInputHTML('f-due', todayISO())}</div>
++    <div class="field"><label>توضیحات</label><textarea id="f-check-note" rows="2"></textarea></div>
+     <div class="btn-row"><button class="btn" id="save-check">ثبت</button></div>
+   `, {dirtyCheck:true});
+   document.getElementById('save-check').addEventListener('click', async (e)=>{
+     await withSubmitGuard(e.currentTarget, async ()=>{
+       const amount = numVal(document.getElementById('f-amount'));
+-      const dueDate = document.getElementById('f-due').value || todayISO();
+-      const checkNumber = document.getElementById('f-num').value.trim();
++      const issueDate = document.getElementById('f-check-issue').value || todayISO();
++      const dueDate = document.getElementById('f-due').value || issueDate;
++      const checkNumber = document.getElementById('f-check-serial').value.trim();
++      const sayadId = faToEnDigits(document.getElementById('f-check-sayad').value).replace(/\D/g,'');
+       if(amount<=0){ showToast('مبلغ رو وارد کن'); throw new Error('validation'); }
+-      const newCheck = {id:uid(), customerId:cid, amount, dueDate, checkNumber, status:'pending'};
+-      // چک هم مثل دریافت، از نظر تخصیص به بدهی، همین لحظه جایگاهش مشخص و ذخیره می‌شود.
+-      // وضعیت وصول چک (pending/cleared) کاملاً جدا می‌ماند و اینجا دخیل نیست.
+-      if(typeof computeDebtAllocationForAmount === 'function'){
+-        newCheck.debtAllocations = computeDebtAllocationForAmount(cid, amount);
+-      }
++      if(dueDate < issueDate){ showToast('تاریخ وصول نمی‌تواند قبل از تاریخ صدور باشد'); throw new Error('validation'); }
++      if(sayadId && !/^\d{16}$/.test(sayadId)){ showToast('شناسه صیادی باید ۱۶ رقم باشد'); throw new Error('validation'); }
++      const newCheck = {
++        id:uid(), customerId:cid, amount, date:document.getElementById('f-check-issue').value||todayISO(),
++        issueDate:document.getElementById('f-check-issue').value||todayISO(), dueDate,
++        checkSeries:document.getElementById('f-check-series').value.trim(),
++        checkNumber, serialNumber:checkNumber, sayadId,
++        bankName:document.getElementById('f-check-bank').value.trim(),
++        note:document.getElementById('f-check-note').value.trim(), status:'pending'
++      };
++      if(typeof computeDebtAllocationForAmount === 'function') newCheck.debtAllocations = computeDebtAllocationForAmount(cid, amount);
+       data.checks.push(newCheck);
+       await saveData(); closeModal(); openCustomerDetail(cid); render(); showToast('چک ثبت شد');
+     });
+@@ -2662,7 +2674,7 @@
+    These are the single source of truth for the payment records created by
+    Invoice V6.  They intentionally live with the invoice workflow because
+    invoice creation/edit/delete all depend on the same linkage contract. */
+-function pushInvoicePayments(cid, inv, cashPaid, cardPaid, transferPaid, checkPaid, checkDue, checkMeta){
++function pushInvoicePayments(cid, inv, cashPaid, cardPaid, transferPaid, checkPaid, checkDue, checkMeta, paymentMeta){
+   if(!inv || !inv.id || !cid) return;
+   data.payments = data.payments || [];
+   data.checks = data.checks || [];
+@@ -2673,10 +2685,10 @@
+     data.payments.push({
+       id: uid(),
+       customerId: cid,
+-      date,
++      date: (paymentMeta && paymentMeta[method] && paymentMeta[method].date) || date,
+       amount,
+       method,
+-      note: 'دریافت همراه فاکتور #'+(inv.number || '—'),
++      note: (paymentMeta && paymentMeta[method] && paymentMeta[method].note) || ('دریافت همراه فاکتور #'+(inv.number || '—')),
+       invoiceId: inv.id,
+     });
+   };
+@@ -2690,9 +2702,16 @@
+       id: uid(),
+       customerId: cid,
+       amount: checkAmount,
++      date: (checkMeta && checkMeta.issueDate) || date,
++      issueDate: (checkMeta && checkMeta.issueDate) || date,
+       dueDate: checkDue || date,
+-      checkNumber: checkMeta && checkMeta.checkNumber ? checkMeta.checkNumber : '',
+-      status: checkMeta && checkMeta.status ? checkMeta.status : 'pending',
++      checkSeries: (checkMeta && checkMeta.checkSeries) || '',
++      checkNumber: (checkMeta && checkMeta.checkNumber) || '',
++      serialNumber: (checkMeta && checkMeta.checkNumber) || '',
++      sayadId: (checkMeta && checkMeta.sayadId) || '',
++      bankName: (checkMeta && checkMeta.bankName) || '',
++      note: (checkMeta && checkMeta.note) || ('دریافت همراه فاکتور #' +(inv.number || '—')),
++      status: 'pending',
+       invoiceId: inv.id,
+     });
+   }
+@@ -2703,11 +2722,13 @@
+   data.payments = (data.payments||[]).filter(function(p){ return p.invoiceId !== inv.id; });
+   data.checks = (data.checks||[]).filter(function(c){ return c.invoiceId !== inv.id; });
+ }
+-function syncEditedInvoicePayments(cid, inv, cashPaid, cardPaid, transferPaid, checkPaid, checkDue, oldPayments, oldChecks, checkMeta){
++function syncEditedInvoicePayments(cid, inv, cashPaid, cardPaid, transferPaid, checkPaid, checkDue, oldPayments, oldChecks, checkMeta, paymentMeta){
+   if(!inv || !inv.id || !cid) return;
+   const date=inv.date||todayISO();
+   const oldP=(oldPayments||[]).slice();
+   const oldC=(oldChecks||[]).slice();
++  const preservedBouncedChecks=oldC.filter(function(c){ return c && c.status==='bounced'; });
++  const activeOldChecks=oldC.filter(function(c){ return c && c.status!=='bounced'; });
+   const nextPayments=[];
+   const distribute=function(rows,total){
+     const amount=Math.max(0,Number(total)||0);
+@@ -2728,29 +2749,40 @@
+     const rows=oldRows.length ? distribute(oldRows,amount) : [{row:{id:uid()},amount:amount}];
+     rows.forEach(function(item){
+       const row=item.row;
+-      row.customerId=cid; row.date=date; row.amount=item.amount; row.method=method;
+-      row.note='دریافت همراه فاکتور #'+(inv.number||'—'); row.invoiceId=inv.id;
++      row.customerId=cid;
++      row.date=(paymentMeta && paymentMeta[method] && paymentMeta[method].date) || date;
++      row.amount=item.amount; row.method=method;
++      row.note=(paymentMeta && paymentMeta[method] && paymentMeta[method].note) || ('دریافت همراه فاکتور #'+(inv.number||'—')); row.invoiceId=inv.id;
+       nextPayments.push(row);
+     });
+   });
+   const nextChecks=[];
+   const checkAmount=Number(checkPaid)||0;
+   if(checkAmount>0){
+-    const rows=oldC.length ? distribute(oldC,checkAmount) : [{row:{id:uid()},amount:checkAmount}];
++    const rows=activeOldChecks.length ? distribute(activeOldChecks,checkAmount) : [{row:{id:uid()},amount:checkAmount}];
+     rows.forEach(function(item,index){
+       const row=item.row;
+       row.customerId=cid; row.amount=item.amount;
+       // A single check follows the edited due date. Multiple historical checks retain
+       // their individual due dates and status/number while their aggregate is resized.
+-      if(oldC.length<=1) row.dueDate=checkDue||date;
+-      row.checkNumber=row.checkNumber || (checkMeta && checkMeta.checkNumber) || '';
+-      row.status=row.status || (checkMeta && checkMeta.status) || 'pending';
++      if(activeOldChecks.length<=1) row.dueDate=checkDue||date;
++      if(activeOldChecks.length<=1){
++        row.checkSeries=(checkMeta && checkMeta.checkSeries) || row.checkSeries || '';
++        row.checkNumber=(checkMeta && checkMeta.checkNumber) || row.checkNumber || '';
++        row.serialNumber=row.checkNumber;
++        row.sayadId=(checkMeta && checkMeta.sayadId) || row.sayadId || '';
++        row.bankName=(checkMeta && checkMeta.bankName) || row.bankName || '';
++        row.issueDate=(checkMeta && checkMeta.issueDate) || row.issueDate || date;
++        row.date=row.issueDate;
++        row.note=(checkMeta && checkMeta.note) || row.note || '';
++      }
++      row.status=row.status || 'pending';
+       row.invoiceId=inv.id;
+       nextChecks.push(row);
+     });
+   }
+   data.payments=(data.payments||[]).filter(p=>p.invoiceId!==inv.id).concat(nextPayments);
+-  data.checks=(data.checks||[]).filter(c=>c.invoiceId!==inv.id).concat(nextChecks);
++  data.checks=(data.checks||[]).filter(c=>c.invoiceId!==inv.id).concat(preservedBouncedChecks, nextChecks);
+ }
+ 
+ function openInvoiceDetail(invId, cid){
+@@ -2860,13 +2892,26 @@
+     const l = productHint(productId).filter(h=>h.tone!=='muted')[0];
+     return l ? l.t : '';
+   }
+-  const existingCheck = editInv ? data.checks.find(c=>c.invoiceId===editInv.id) : null;
++  const existingCheck = editInv ? (data.checks.find(c=>c.invoiceId===editInv.id && c.status!=='bounced') || null) : null;
+   let cashPaid = editInv ? (editInv.cashPaid||0) : 0;
+   let cardPaid = editInv ? (editInv.cardPaid||0) : 0;
+   let transferPaid = editInv ? (editInv.transferPaid||0) : 0;
+-  let checkAmount = editInv ? (editInv.checkPaid||0) : 0;
++  let checkAmount = editInv ? Math.max(0, invoiceOnRecordPaid(editInv) - (editInv.cashPaid||0) - (editInv.cardPaid||0) - (editInv.transferPaid||0)) : 0;
+   let checkDue = existingCheck ? existingCheck.dueDate : todayISO();
++  let checkMeta = {
++    checkSeries: existingCheck ? (existingCheck.checkSeries||'') : '',
++    checkNumber: existingCheck ? (existingCheck.serialNumber||existingCheck.checkNumber||'') : '',
++    sayadId: existingCheck ? (existingCheck.sayadId||'') : '',
++    bankName: existingCheck ? (existingCheck.bankName||'') : '',
++    issueDate: existingCheck ? (existingCheck.issueDate||existingCheck.date||todayISO()) : todayISO(),
++    note: existingCheck ? (existingCheck.note||'') : ''
++  };
+   const pendingPayment = { cash: cashPaid, card: cardPaid, transfer: transferPaid, check: checkAmount, checkDue };
++  const paymentMeta = {};
++  ['cash','card','transfer'].forEach(function(method){
++    const row = editInv && (data.payments||[]).find(p=>p.invoiceId===editInv.id && p.method===method);
++    paymentMeta[method] = { date: row ? (row.date||editInv.date||todayISO()) : (editInv ? editInv.date : todayISO()), note: row ? (row.note||'') : '' };
++  });
+   // Display-only digit grouping for the payment amount inputs (same fa-IR grouping as toman()).
+   // Raw numbers stay in cashPaid/cardPaid/... / pendingPayment; faToEnDigits() strips the separators on read.
+   function payInputText(v){
+@@ -2882,7 +2927,7 @@
+   // "مانده قبلی": مانده مشتری بدون احتساب این فاکتور اصلاً — برای فاکتور جدید یعنی مانده فعلی،
+   // برای ویرایش یعنی مانده فعلی منهای سهم همین فاکتور (چه از بابت جمع فاکتور و چه از بابت پرداختی‌های همراهش)
+   let prevBalance = editInv
+-     ? (customerTotals(cid, invoiceCtx).balance - editInv.total + (editInv.cashPaid||0) + (editInv.cardPaid||0) + (editInv.transferPaid||0) + (editInv.checkPaid||0))
++     ? (customerTotals(cid, invoiceCtx).balance - editInv.total + invoiceOnRecordPaid(editInv))
+      : customerTotals(cid, invoiceCtx).balance;
+ 
+   function lastSaleToCustomer(productId){
+@@ -3372,34 +3417,48 @@
+             <div class="inv-payment-backdrop" data-payment-backdrop hidden></div>
+ 
+             <div class="inv-payment-panel" data-payment-panel="cash" hidden>
+-              <div class="inv-payment-panel-head"><div><strong>دریافت نقدی</strong><small>دارم نقدی می‌گیرم</small></div><button type="button" class="inv-payment-close" data-payment-close="cash" aria-label="بستن">×</button></div>
++              <div class="inv-payment-grabber" aria-hidden="true"></div><div class="inv-payment-panel-head"><div><strong>دریافت نقدی</strong><small>دارم نقدی می‌گیرم</small></div><button type="button" class="inv-payment-close" data-payment-close="cash" aria-label="بستن">×</button></div>
+               <label for="f-cash">مبلغ نقدی</label>
+               <input id="f-cash" type="text" inputmode="decimal" value="${payInputText(cashPaid)}" placeholder="مبلغ را وارد کنید">
++              <label for="f-cash-date">تاریخ دریافت</label>${shamsiDateInputHTML('f-cash-date', (editInv && data.payments.find(p=>p.invoiceId===editInv.id && p.method==='cash'))?.date || editInv?.date || todayISO())}
++              <label for="f-cash-note">توضیحات</label><textarea id="f-cash-note" rows="2">${esc((editInv && data.payments.find(p=>p.invoiceId===editInv.id && p.method==='cash'))?.note || '')}</textarea>
+               <button type="button" class="inv-payment-confirm" data-payment-confirm="cash">ثبت دریافت نقدی</button>
+             </div>
+ 
+             <div class="inv-payment-panel" data-payment-panel="card" hidden>
+-              <div class="inv-payment-panel-head"><div><strong>دریافت با کارت</strong><small>دارم با کارت دریافت می‌کنم</small></div><button type="button" class="inv-payment-close" data-payment-close="card" aria-label="بستن">×</button></div>
++              <div class="inv-payment-grabber" aria-hidden="true"></div><div class="inv-payment-panel-head"><div><strong>دریافت با کارت</strong><small>دارم با کارت دریافت می‌کنم</small></div><button type="button" class="inv-payment-close" data-payment-close="card" aria-label="بستن">×</button></div>
+               <label for="f-card">مبلغ کارت</label>
+               <input id="f-card" type="text" inputmode="decimal" value="${payInputText(cardPaid)}" placeholder="مبلغ را وارد کنید">
++              <label for="f-card-date">تاریخ دریافت</label>${shamsiDateInputHTML('f-card-date', (editInv && data.payments.find(p=>p.invoiceId===editInv.id && p.method==='card'))?.date || editInv?.date || todayISO())}
++              <label for="f-card-note">توضیحات</label><textarea id="f-card-note" rows="2">${esc((editInv && data.payments.find(p=>p.invoiceId===editInv.id && p.method==='card'))?.note || '')}</textarea>
+               <button type="button" class="inv-payment-confirm" data-payment-confirm="card">ثبت دریافت کارت</button>
+             </div>
+ 
+             <div class="inv-payment-panel" data-payment-panel="transfer" hidden>
+-              <div class="inv-payment-panel-head"><div><strong>انتقال بانکی</strong><small>دارم انتقال بانکی می‌گیرم</small></div><button type="button" class="inv-payment-close" data-payment-close="transfer" aria-label="بستن">×</button></div>
++              <div class="inv-payment-grabber" aria-hidden="true"></div><div class="inv-payment-panel-head"><div><strong>انتقال بانکی</strong><small>دارم انتقال بانکی می‌گیرم</small></div><button type="button" class="inv-payment-close" data-payment-close="transfer" aria-label="بستن">×</button></div>
+               <label for="f-transfer">مبلغ انتقال</label>
+               <input id="f-transfer" type="text" inputmode="decimal" value="${payInputText(transferPaid)}" placeholder="مبلغ را وارد کنید">
++              <label for="f-transfer-date">تاریخ دریافت</label>${shamsiDateInputHTML('f-transfer-date', (editInv && data.payments.find(p=>p.invoiceId===editInv.id && p.method==='transfer'))?.date || editInv?.date || todayISO())}
++              <label for="f-transfer-note">توضیحات</label><textarea id="f-transfer-note" rows="2">${esc((editInv && data.payments.find(p=>p.invoiceId===editInv.id && p.method==='transfer'))?.note || '')}</textarea>
+               <button type="button" class="inv-payment-confirm" data-payment-confirm="transfer">ثبت انتقال بانکی</button>
+             </div>
+ 
+             <div class="inv-payment-panel" data-payment-panel="check" hidden>
+-              <div class="inv-payment-panel-head"><div><strong>دریافت چک</strong><small>دارم چک دریافت می‌کنم</small></div><button type="button" class="inv-payment-close" data-payment-close="check" aria-label="بستن">×</button></div>
++              <div class="inv-payment-grabber" aria-hidden="true"></div><div class="inv-payment-panel-head"><div><strong>دریافت چک</strong><small>دارم چک دریافت می‌کنم</small></div><button type="button" class="inv-payment-close" data-payment-close="check" aria-label="بستن">×</button></div>
+               <label for="f-check">مبلغ چک</label>
+               <input id="f-check" type="text" inputmode="decimal" value="${payInputText(checkAmount)}" placeholder="مبلغ چک را وارد کنید">
+               <!-- تاریخ سررسید قبل از دکمهٔ ثبت می‌آید تا کاربر قبل از ثبت به آن برسد -->
+               <div class="inv-payment-check-due" id="check-due-wrap" style="display:${checkAmount>0?'block':'none'};">
+                 <label for="f-check-due">تاریخ سررسید چک</label>
+                 ${shamsiDateInputHTML('f-check-due', checkDue)}
++              </div>
++              <div class="inv-check-details">
++                <label for="f-check-series">شماره سری</label><input id="f-check-series" type="text" value="${esc(checkMeta.checkSeries)}" autocomplete="off">
++                <label for="f-check-serial">شماره سریال</label><input id="f-check-serial" type="text" inputmode="numeric" value="${esc(checkMeta.checkNumber)}" autocomplete="off">
++                <label for="f-check-sayad">شناسه صیادی (۱۶ رقم)</label><input id="f-check-sayad" type="text" inputmode="numeric" maxlength="16" value="${esc(checkMeta.sayadId)}" autocomplete="off">
++                <label for="f-check-bank">بانک صادرکننده</label><input id="f-check-bank" type="text" value="${esc(checkMeta.bankName)}" autocomplete="off">
++                <label for="f-check-issue">تاریخ صدور</label>${shamsiDateInputHTML('f-check-issue', checkMeta.issueDate)}
++                <label for="f-check-note">توضیحات</label><textarea id="f-check-note" rows="2">${esc(checkMeta.note)}</textarea>
+               </div>
+               <button type="button" class="inv-payment-confirm" data-payment-confirm="check">ثبت دریافت چک</button>
+             </div>
+@@ -3919,10 +3978,33 @@
+         const value = n;
+         pendingPayment[method] = value;
+         setPaymentAmount(method, value);
++        if(method!=='check'){
++          const dateEl = document.getElementById('f-'+method+'-date');
++          const noteEl = document.getElementById('f-'+method+'-note');
++          paymentMeta[method] = { date: dateEl ? (dateEl.value||todayISO()) : todayISO(), note: noteEl ? noteEl.value.trim() : '' };
++        }
+         if(method==='check'){
+           const due = document.getElementById('f-check-due');
+           pendingPayment.checkDue = due ? due.value : checkDue;
+           checkDue = pendingPayment.checkDue || todayISO();
++          const val = id => { const el=document.getElementById(id); return el ? el.value.trim() : ''; };
++          const issue = document.getElementById('f-check-issue');
++          checkMeta = {
++            checkSeries: val('f-check-series'),
++            checkNumber: val('f-check-serial'),
++            sayadId: faToEnDigits(val('f-check-sayad')).replace(/\D/g,''),
++            bankName: val('f-check-bank'),
++            issueDate: issue ? issue.value : todayISO(),
++            note: val('f-check-note')
++          };
++          if(checkDue < (checkMeta.issueDate || todayISO())){
++            showToast('تاریخ وصول نمی‌تواند قبل از تاریخ صدور باشد');
++            return;
++          }
++          if(checkMeta.sayadId && !/^\d{16}$/.test(checkMeta.sayadId)){
++            showToast('شناسه صیادی باید ۱۶ رقم باشد');
++            return;
++          }
+         }
+         updateInvPaymentTotal();
+         updateSummary();
+@@ -4127,7 +4209,7 @@
+           cashPaid:editInv.cashPaid||0, cardPaid:editInv.cardPaid||0, transferPaid:editInv.transferPaid||0, checkPaid:editInv.checkPaid||0,
+           newBalance:editInv.newBalance,
+         };
+-        const checkMeta = existingCheck ? {checkNumber:existingCheck.checkNumber, status:existingCheck.status} : null;
++        const savedCheckMeta = checkMeta;
+         const oldInvoicePayments=(data.payments||[]).filter(p=>p && p.invoiceId===editInv.id);
+         const oldInvoiceChecks=(data.checks||[]).filter(c=>c && c.invoiceId===editInv.id);
+ 
+@@ -4157,7 +4239,7 @@
+           btn.disabled = false;
+           return;
+         }
+-        syncEditedInvoicePayments(invoiceCustomerId, editInv, cashPaid, cardPaid, transferPaid, checkAmount, checkDue, oldInvoicePayments, oldInvoiceChecks, checkMeta);
++        syncEditedInvoicePayments(invoiceCustomerId, editInv, cashPaid, cardPaid, transferPaid, checkAmount, checkDue, oldInvoicePayments, oldInvoiceChecks, savedCheckMeta, paymentMeta);
+         if(invoiceCustomerId!==cid && isNamedOneOffCustomer(data.customers.find(c=>c.id===invoiceCustomerId))){
+           const targetCustomer=data.customers.find(c=>c.id===invoiceCustomerId);
+           targetCustomer.conversionEventSeq=Math.max(0,Number(targetCustomer.conversionEventSeq)||0)+1;
+@@ -4224,7 +4306,7 @@
+         return;
+       }
+       data.invoices.push(newInv);
+-      pushInvoicePayments(invoiceCustomerId, newInv, cashPaid, cardPaid, transferPaid, checkAmount, checkDue, null);
++      pushInvoicePayments(invoiceCustomerId, newInv, cashPaid, cardPaid, transferPaid, checkAmount, checkDue, checkMeta, paymentMeta);
+       // قول تحویل: فقط همراه فاکتور واقعی و در همین saveData «تحویل شد» می‌شود (rollback بالا شامل آن هم هست).
+       let deliveriesDone = 0;
+       if(typeof DeliveryPromises !== 'undefined'){
+--- a/js/calc.js
++++ b/js/calc.js
+@@ -36,7 +36,7 @@
+   const calculate = function(){
+     const invTotal = customerInvoices(cid, ctx).reduce((s,i)=>s+i.total,0);
+     const payTotal = customerPayments(cid, ctx).reduce((s,p)=>s+p.amount,0);
+-    const checkTotal = customerChecks(cid, ctx).reduce((s,c)=>s+c.amount,0);
++    const checkTotal = customerChecks(cid, ctx).filter(c=>c.status!=='bounced').reduce((s,c)=>s+c.amount,0);
+     const cashOnlyTotal = customerPayments(cid, ctx).filter(p=>['cash','card','transfer'].includes(p.method)).reduce((s,p)=>s+p.amount,0);
+     const discountTotal = customerPayments(cid, ctx).filter(p=>p.method==='discount').reduce((s,p)=>s+p.amount,0);
+     const returnTotal = customerPayments(cid, ctx).filter(p=>p.method==='return').reduce((s,p)=>s+p.amount,0);
+@@ -64,7 +64,15 @@
+ 
+ /** مبلغ ثبت‌شده روی خود فاکتور (فیلدهای cash/card/transfer/check) — بدون تغییر منطق ذخیره */
+ function invoiceOnRecordPaid(inv){
+-  return (inv.cashPaid||0) + (inv.cardPaid||0) + (inv.transferPaid||0) + (inv.checkPaid||0);
++  if(!inv) return 0;
++  // A bounced linked check is a reversed settlement, not a payment.
++  // Legacy invoices without linked check rows retain their historical checkPaid value.
++  const linkedChecks = (data.checks||[]).filter(c=>c && c.invoiceId===inv.id);
++  const linkedCheckTotal = linkedChecks.reduce((sum,c)=>sum+(c.status==='bounced'?0:(Number(c.amount)||0)),0);
++  const effectiveCheck = linkedChecks.length
++    ? Math.min(Number(inv.checkPaid)||0, linkedCheckTotal)
++    : (Number(inv.checkPaid)||0);
++  return (inv.cashPaid||0) + (inv.cardPaid||0) + (inv.transferPaid||0) + effectiveCheck;
+ }
+ 
+ /**
+@@ -96,6 +104,7 @@
+   const tally = function(list){
+     (list||[]).forEach(function(x){
+       if(x.customerId !== cid) return;
++      if(x.status === 'bounced') return;
+       if(x.invoiceId) return; // پرداخت/چک با مقصد مشخص، بیرون از این محاسبه است
+       if(excludeId && x.id === excludeId) return;
+       if(!Array.isArray(x.debtAllocations)) return;
+@@ -213,7 +222,7 @@
+     });
+   });
+   (data.checks||[]).forEach(function(c){
+-    if(c.customerId!==cid) return;
++    if(c.customerId!==cid || c.status==='bounced') return;
+     // Checks are ordered by dueDate only; check.date is intentionally ignored.
+     pushEvent({
+       kind: 'check',
+@@ -844,7 +853,7 @@
+   // همان منطق customerProfit برای همه مشتریان (فاکتور − حاشیه برگشت − تخفیف تراکنشی)
+   const totalProfit = data.customers.reduce((s,c)=>s + customerProfit(c.id, ctx), 0);
+   const totalReceived = data.payments.filter(p=>['cash','card','transfer'].includes(p.method)).reduce((s,p)=>s+p.amount,0);
+-  const outstandingChecks = data.checks.filter(c=>c.status!=='cleared').reduce((s,c)=>s+c.amount,0);
++  const outstandingChecks = data.checks.filter(c=>c.status==='pending').reduce((s,c)=>s+c.amount,0);
+   const customerDebt = data.customers.reduce((s,c)=>{
+     const t = customerTotals(c.id, ctx);
+     return s + Math.max(t.balance,0);
+@@ -864,7 +873,7 @@
+ function checksDueSoon(){
+   const now = new Date();
+   return data.checks.filter(c=>{
+-    if(c.status==='cleared') return false;
++    if(c.status==='cleared' || c.status==='bounced') return false;
+     const due = new Date(c.dueDate);
+     const diffDays = (due - now)/86400000;
+     return diffDays <= 3;
+--- a/js/db.js
++++ b/js/db.js
+@@ -415,6 +415,7 @@
+     (pendingByCustomer[p.customerId] = pendingByCustomer[p.customerId] || []).push(p);
+   });
+   (d.checks||[]).forEach(function(c){
++    if(c.status==='bounced') return;
+     if(c.invoiceId) return;
+     if(Array.isArray(c.debtAllocations)) return;
+     (pendingByCustomer[c.customerId] = pendingByCustomer[c.customerId] || []).push(c);
+@@ -524,8 +525,11 @@
+     })) : undefined,
+   }));
+   d.checks = (parsed.checks||[]).map(c=>({
+-    id:c.id||uid(), customerId:c.customerId, amount:num(c.amount), dueDate:c.dueDate,
+-    checkNumber:c.checkNumber||'', status:c.status||'pending', invoiceId:c.invoiceId,
++    id:c.id||uid(), customerId:c.customerId, amount:num(c.amount), date:c.date||c.issueDate||'',
++    issueDate:c.issueDate||c.date||'', dueDate:c.dueDate,
++    checkSeries:c.checkSeries||'', checkNumber:c.checkNumber||'', serialNumber:c.serialNumber||c.checkNumber||'',
++    sayadId:c.sayadId||'', bankName:c.bankName||'', note:c.note||'',
++    status:c.status||'pending', invoiceId:c.invoiceId,
+     debtAllocations: Array.isArray(c.debtAllocations) ? c.debtAllocations.map(a=>({
+       type: a.type, invoiceId: a.invoiceId, amount: num(a.amount),
+     })) : undefined,
+--- a/js/views/checks.js
++++ b/js/views/checks.js
+@@ -23,6 +23,7 @@
+   }
+ 
+   function checkStatusLabel(ch) {
++    if (ch.status === 'bounced') return { label: 'برگشتی', cls: 'accent-rust', key: 'bounced' };
+     if (ch.status === 'cleared') {
+       return { label: 'وصول‌شده', cls: 'accent-olive', key: 'cleared' };
+     }
+@@ -41,13 +42,13 @@
+   }
+ 
+   function isDueSoon(ch) {
+-    if (ch.status === 'cleared') return false;
++    if (ch.status === 'cleared' || ch.status === 'bounced') return false;
+     const diff = dueDiffDays(ch);
+     return diff !== null && diff >= 0 && diff <= 3;
+   }
+ 
+   function isOverdue(ch) {
+-    if (ch.status === 'cleared') return false;
++    if (ch.status === 'cleared' || ch.status === 'bounced') return false;
+     const diff = dueDiffDays(ch);
+     return diff !== null && diff < 0;
+   }
+@@ -143,12 +144,15 @@
+       rows = rows.filter(r =>
+         (r.partyName || '').toLowerCase().includes(q) ||
+         String(r.ch.checkNumber || '').toLowerCase().includes(q) ||
++        String(r.ch.sayadId || '').toLowerCase().includes(q) ||
++        String(r.ch.bankName || '').toLowerCase().includes(q) ||
+         String(r.ch.amount || '').includes(q) ||
+         String(r.inv && r.inv.number || '').includes(q)
+       );
+     }
+ 
+     if (chkFilter === 'pending') rows = rows.filter(r => r.st.key === 'pending');
++    else if (chkFilter === 'bounced') rows = rows.filter(r => r.st.key === 'bounced');
+     else if (chkFilter === 'cleared') rows = rows.filter(r => r.st.key === 'cleared');
+     else if (chkFilter === 'dueSoon') rows = rows.filter(r => r.dueSoon);
+     else if (chkFilter === 'overdue') rows = rows.filter(r => r.overdue);
+@@ -161,7 +165,8 @@
+ 
+     const totalAll = rows.reduce((s,r) => s + (r.ch.amount || 0), 0);
+     sumEl.innerHTML = checkSummaryHtml(rows.length, totalAll, [
+-      { id: 'overdue', n: (data.checks || []).filter(c => isOverdue(c)).length, label: 'سررسید گذشته', cls: '' }
++      { id: 'overdue', n: (data.checks || []).filter(c => isOverdue(c)).length, label: 'سررسید گذشته', cls: '' },
++      { id: 'bounced', n: (data.checks || []).filter(c => c.status==='bounced').length, label: 'برگشتی', cls: 'warn' }
+     ]);
+ 
+     if (!rows.length) {
+@@ -176,18 +181,20 @@
+         ? ` · <a href="#/invoice?id=${encodeURIComponent(ch.invoiceId)}" class="tx-inline-link">فاکتور #${esc(String(r.inv ? r.inv.number : '—'))}</a>`
+         : '';
+       const dueCls = (r.dueSoon || r.overdue) ? 'accent-rust' : '';
+-      const statusCls = r.st.key === 'cleared' ? 'accent-olive' : ((r.dueSoon || r.overdue) ? 'accent-rust' : 'accent-amber');
++      const statusCls = r.st.key === 'bounced' ? 'accent-rust' : (r.st.key === 'cleared' ? 'accent-olive' : ((r.dueSoon || r.overdue) ? 'accent-rust' : 'accent-amber'));
+       return `<div class="ledger-row tx-row" style="cursor:default;align-items:flex-start;">
+         <span class="name" style="flex:1;min-width:0;">
+           <a href="${partyHref}" class="tx-row-title" style="text-decoration:none;color:inherit;">${esc(r.partyName)}</a>
+-          <span class="sub">${ch.checkNumber ? 'ش ' + esc(ch.checkNumber) + ' · ' : ''}سررسید <span class="${dueCls}">${faDate(ch.dueDate)}</span>${invLink}</span>
++          <span class="sub">${ch.checkSeries ? 'سری ' + esc(ch.checkSeries) + ' · ' : ''}${(ch.serialNumber||ch.checkNumber) ? 'سریال ' + esc(ch.serialNumber||ch.checkNumber) + ' · ' : ''}${ch.bankName ? esc(ch.bankName) + ' · ' : ''}${ch.issueDate ? 'صدور ' + faDate(ch.issueDate) + ' · ' : ''}وصول <span class="${dueCls}">${faDate(ch.dueDate)}</span>${invLink}</span>
++          ${ch.sayadId ? '<span class="sub">صیادی: ' + esc(ch.sayadId) + '</span>' : ''}
++          ${ch.note ? '<span class="sub">' + esc(ch.note) + '</span>' : ''}
+           ${r.dueSoon && r.st.key === 'pending' ? '<span class="sub accent-rust">سررسید نزدیک</span>' : ''}
+           ${r.overdue && r.st.key === 'pending' ? '<span class="sub accent-rust">سررسید گذشته</span>' : ''}
+         </span>
+         <span class="filler"></span>
+         <span class="amount tx-row-amount">
+           <span class="tx-row-total">${toman(ch.amount)} ت</span>
+-          <button type="button" class="btn small secondary tx-status-btn ${statusCls}" data-toggle-check="${esc(ch.id)}">${r.st.label}</button>
++          ${ch.status==='pending' ? '<button type="button" class="btn small secondary tx-status-btn accent-olive" data-check-state="cleared" data-toggle-check="' + esc(ch.id) + '">وصول شد</button><button type="button" class="btn small secondary tx-status-btn accent-rust" data-check-state="bounced" data-toggle-check="' + esc(ch.id) + '">برگشت</button>' : '<button type="button" class="btn small secondary tx-status-btn ' + statusCls + '" data-check-state="pending" data-toggle-check="' + esc(ch.id) + '">' + r.st.label + ' · بازگردانی</button>'}
+         </span>
+       </div>`;
+     }).join('');
+@@ -234,6 +241,7 @@
+         ${chip('pending','در جریان')}
+         ${chip('dueSoon','سررسید نزدیک')}
+         ${chip('cleared', isSup ? 'پرداخت‌شده' : 'وصول‌شده')}
++        ${!isSup ? chip('bounced','برگشتی') : chip('bounced','برگشتی')}
+       </div>
+       <div class="lp-summary-row">
+         <div id="check-summary" class="lp-summary"></div>
+@@ -314,13 +322,17 @@
+       const id = btn.getAttribute('data-toggle-check');
+       const chk = data.checks.find(x => x.id === id);
+       if (!chk) return;
+-      if(!(await appConfirm(chk.status === 'cleared' ? 'وضعیت این چک به «در جریان» برگردد؟' : 'این چک به‌عنوان «وصول‌شده» ثبت شود؟'))) return;
++      const nextStatus = btn.getAttribute('data-check-state') || (chk.status === 'cleared' ? 'pending' : 'cleared');
++      const prompt = nextStatus==='bounced'
++        ? 'این چک برگشت خورده است؟ با تأیید، مبلغ چک مجدداً به بدهی مشتری اضافه می‌شود.'
++        : (nextStatus==='cleared' ? 'وصول این چک تأیید می‌شود؟' : 'وضعیت چک به «در جریان» بازگردد؟');
++      if(!(await appConfirm(prompt))) return;
+       await withSubmitGuard(btn, async function(){
+         const prev = chk.status;
+-        chk.status = chk.status === 'cleared' ? 'pending' : 'cleared';
++        chk.status = nextStatus;
+         try {
+           await saveData();
+-          showToast(chk.status === 'cleared' ? 'چک وصول شد' : 'چک به حالت در جریان برگشت');
++          showToast(chk.status === 'cleared' ? 'چک وصول شد' : (chk.status==='bounced' ? 'چک برگشتی شد و بدهی مشتری اصلاح شد' : 'چک به حالت در جریان برگشت'));
+           renderCheckListOnly();
+         } catch (err) {
+           chk.status = prev;
+@@ -352,7 +364,7 @@
+     if (fab) fab.style.display = chkSide === 'customer' ? 'block' : 'none';
+     var validChkFilters = chkSide === 'supplier'
+       ? ['all', 'pending', 'cleared', 'bounced', 'dueSoon', 'overdue']
+-      : ['all', 'pending', 'cleared', 'dueSoon', 'overdue'];
++      : ['all', 'pending', 'cleared', 'bounced', 'dueSoon', 'overdue'];
+     var incomingFilter = params && params.filter;
+     chkFilter = (incomingFilter && validChkFilters.indexOf(incomingFilter) !== -1)
+       ? incomingFilter
+--- a/js/views/customer.js
++++ b/js/views/customer.js
+@@ -977,7 +977,7 @@
+               st.cls +
+               '">' +
+               st.label +
+-              '</span></span></span>' +
++              '</span></span>' + (ch.note ? '<span class="sub">' + esc(ch.note) + '</span>' : '') + '</span>' +
+               '<span class="filler"></span>' +
+               '<span class="amount">' +
+               toman(inv.total) +
+@@ -1017,21 +1017,23 @@
+     const chkRows = chks.length
+       ? chks
+           .map(function (ch) {
+-            const st = ch.status === 'cleared' ? 'پاس‌شده' : 'در جریان';
++            const st = ch.status === 'bounced' ? 'برگشتی' : (ch.status === 'cleared' ? 'وصول‌شده' : 'در جریان');
+             const tagOpen = ch.invoiceId ? '<a class="ledger-row" href="#/invoice?id=' + encodeURIComponent(ch.invoiceId) + '&fromCustomer=' + encodeURIComponent(c.id) + '&fromSection=checks" style="text-decoration:none;color:inherit;">' : '<div class="ledger-row">';
+             const tagClose = ch.invoiceId ? '</a>' : '</div>';
+-            const stCls = ch.status === 'cleared' ? 'accent-olive' : 'accent-amber';
++            const stCls = ch.status === 'bounced' ? 'accent-rust' : (ch.status === 'cleared' ? 'accent-olive' : 'accent-amber');
+             return (
+               tagOpen +
+               '<span class="name">' +
+-              esc(ch.checkNumber || 'چک') +
+-              '<span class="sub">سررسید: ' +
+-              faDate(ch.dueDate) +
++              esc(ch.checkSeries ? ('سری ' + ch.checkSeries + ' · ') : '') + esc(ch.serialNumber || ch.checkNumber || 'چک') +
++              '<span class="sub">' + (ch.bankName ? esc(ch.bankName) + ' — ' : '') +
++              (ch.sayadId ? 'صیادی: ' + esc(ch.sayadId) + ' — ' : '') +
++              (ch.issueDate ? 'صدور: ' + faDate(ch.issueDate) + ' — ' : '') +
++              'وصول: ' + faDate(ch.dueDate) +
+               ' — <span class="' +
+               stCls +
+               '">' +
+               st +
+-              '</span></span></span>' +
++              '</span></span>' + (ch.note ? '<span class="sub">' + esc(ch.note) + '</span>' : '') + '</span>' +
+               '<span class="filler"></span>' +
+               '<span class="amount">' +
+               toman(ch.amount) +
+--- a/js/views/dashboard.js
++++ b/js/views/dashboard.js
+@@ -282,7 +282,7 @@
+       allChecks.forEach(function (c) {
+         if (!c || !c.dueDate || !dashboardVisibleCustomerById(c.customerId)) return;
+         // همان تعریف checkStatusLabel در checks.js: فقط 'cleared' نادیده گرفته می‌شود
+-        if (c.status === 'cleared') return;
++        if (c.status === 'cleared' || c.status === 'bounced') return;
+ 
+         var dueMs = new Date(c.dueDate + 'T00:00:00').getTime();
+         if (!isFinite(dueMs)) return;
+--- a/js/views/invoice.js
++++ b/js/views/invoice.js
+@@ -116,8 +116,8 @@
+ 
+     /* ---- on the invoice itself ---- */
+     const nonCheckOnRec = (inv.cashPaid || 0) + (inv.cardPaid || 0) + (inv.transferPaid || 0);
+-    const checkOnRec = inv.checkPaid || 0;
+     const onRec = invoiceOnRecordPaid(inv);
++    const checkOnRec = Math.max(0, onRec - nonCheckOnRec);
+     const hasPrev = acctNum(inv.prevBalance);
+     const hasNew = acctNum(inv.newBalance);
+     const snapOk = !(hasPrev && hasNew) ||
+--- a/js/views/supplier.js
++++ b/js/views/supplier.js
+@@ -639,7 +639,9 @@
+         <div class="sup-group">
+           ${kv('تاریخ صدور', faDate(p.issueDate || p.date))}
+           ${kv('تاریخ سررسید', p.dueDate ? faDate(p.dueDate) + (dueNote ? ' <span class="sup-kv-warn">· ' + dueNote + '</span>' : '') : '')}
+-          ${kv('بانک', p.bank ? esc(p.bank) : '')}
++          ${kv('شماره سری', p.checkSeries ? esc(p.checkSeries) : '')}
++          ${kv('شناسه صیادی', p.sayadId ? esc(p.sayadId) : '')}
++          ${kv('بانک', (p.bankName||p.bank) ? esc(p.bankName||p.bank) : '')}
+           ${kv('توضیح', p.note ? esc(p.note) : '')}
+         </div>
+         ${st === 'bounced' ? '<div class="sup-sheet-note">چک برگشتی قطعی است و مبلغ آن در بدهی حساب است. برای اصلاح، چک را حذف و دوباره ثبت کن.</div>' : ''}
+@@ -695,8 +697,10 @@
+       <div class="field"><label>مبلغ (تومان)</label><input id="f-amount" type="text" inputmode="decimal" value="${checkFace(p) || ''}"></div>
+       <div class="field"><label>تاریخ صدور</label>${shamsiDateInputHTML('f-date', p.issueDate || p.date || todayISO())}</div>
+       <div class="field"><label>تاریخ سررسید</label>${shamsiDateInputHTML('f-due', p.dueDate || todayISO())}</div>
+-      <div class="field"><label>شماره چک</label><input id="f-check-num" value="${esc(p.checkNumber || '')}"></div>
+-      <div class="field"><label>بانک</label><input id="f-bank" value="${esc(p.bank || '')}"></div>
++      <div class="field"><label>شماره سری</label><input id="f-check-series" value="${esc(p.checkSeries || '')}"></div>
++      <div class="field"><label>شماره سریال</label><input id="f-check-num" inputmode="numeric" value="${esc(p.serialNumber || p.checkNumber || '')}"></div>
++      <div class="field"><label>شناسه صیادی (۱۶ رقم)</label><input id="f-sayad" inputmode="numeric" maxlength="16" value="${esc(p.sayadId || '')}"></div>
++      <div class="field"><label>بانک صادرکننده</label><input id="f-bank" value="${esc(p.bankName || p.bank || '')}"></div>
+       <div class="field"><label>توضیح</label><input id="f-note" value="${esc(p.note || '')}"></div>
+       <div class="empty sup-edit-note">وضعیت چک از صفحهٔ جزئیات و با تأیید تغییر می‌کند.</div>
+       <div class="btn-row"><button class="btn" id="save-sup-check-edit">ذخیره</button></div>
+@@ -707,6 +711,8 @@
+         if (amount <= 0) { showToast('مبلغ رو وارد کن'); throw new Error('validation'); }
+         const _iss = document.getElementById('f-date').value || todayISO();
+         const _due = document.getElementById('f-due').value || _iss;
++        const _sayad = faToEnDigits(document.getElementById('f-sayad').value || '').replace(/\D/g,'');
++        if (_sayad && !/^\d{16}$/.test(_sayad)) { showToast('شناسه صیادی باید ۱۶ رقم باشد'); throw new Error('validation'); }
+         if (_due < _iss) { showToast('تاریخ سررسید نمی‌تواند قبل از تاریخ صدور باشد'); throw new Error('validation'); }
+         await commitWithRollback(() => {
+           const again = findPayment(s, key);
+@@ -717,8 +723,12 @@
+           q.issueDate = _iss;
+           q.date = q.issueDate;
+           q.dueDate = _due;
++          q.checkSeries = (document.getElementById('f-check-series').value || '').trim();
+           q.checkNumber = (document.getElementById('f-check-num').value || '').trim();
++          q.serialNumber = q.checkNumber;
++          q.sayadId = _sayad;
+           q.bank = (document.getElementById('f-bank').value || '').trim();
++          q.bankName = q.bank;
+           q.note = (document.getElementById('f-note').value || '').trim();
+         });
+         closeModal();
+@@ -997,9 +1007,11 @@
+       <div class="field"><label>مبلغ (تومان)</label><input id="f-amount" type="text" inputmode="decimal"></div>
+       <div class="field"><label>تاریخ پرداخت / صدور</label>${shamsiDateInputHTML('f-date', todayISO())}</div>
+       <div id="check-fields" style="display:none;">
+-        <div class="field"><label>تاریخ سررسید</label>${shamsiDateInputHTML('f-due', todayISO())}</div>
+-        <div class="field"><label>شماره چک</label><input id="f-check-num"></div>
+-        <div class="field"><label>بانک</label><input id="f-bank"></div>
++        <div class="field"><label>تاریخ سررسید / وصول</label>${shamsiDateInputHTML('f-due', todayISO())}</div>
++        <div class="field"><label>شماره سری</label><input id="f-check-series"></div>
++        <div class="field"><label>شماره سریال</label><input id="f-check-num" inputmode="numeric"></div>
++        <div class="field"><label>شناسه صیادی (۱۶ رقم)</label><input id="f-sayad" inputmode="numeric" maxlength="16"></div>
++        <div class="field"><label>بانک صادرکننده</label><input id="f-bank"></div>
+       </div>
+       <div class="field"><label>توضیح (اختیاری)</label><input id="f-note"></div>
+       <div class="btn-row"><button class="btn" id="save-suppay">ثبت</button></div>
+@@ -1022,10 +1034,16 @@
+         if (method === 'check') {
+           const due = document.getElementById('f-due').value || date;
+           if (due < date) { showToast('تاریخ سررسید نمی‌تواند قبل از تاریخ صدور باشد'); throw new Error('validation'); }
++          const sayadId = faToEnDigits(document.getElementById('f-sayad').value || '').replace(/\D/g,'');
++          if (sayadId && !/^\d{16}$/.test(sayadId)) { showToast('شناسه صیادی باید ۱۶ رقم باشد'); throw new Error('validation'); }
+           rec = {
+             id: uid(), date: date, amount: amount, faceAmount: amount, method: 'check',
++            checkSeries: (document.getElementById('f-check-series').value || '').trim(),
+             checkNumber: (document.getElementById('f-check-num').value || '').trim(),
++            serialNumber: (document.getElementById('f-check-num').value || '').trim(),
++            sayadId,
+             bank: (document.getElementById('f-bank').value || '').trim(),
++            bankName: (document.getElementById('f-bank').value || '').trim(),
+             issueDate: date, dueDate: due,
+             status: 'pending', note: note,
+           };
+@@ -1148,8 +1166,8 @@
+       const warn = st === 'pending' && diff !== null && diff < 0 ? 'سررسید گذشته' : (st === 'pending' && diff !== null && diff <= DUE_SOON_DAYS ? 'سررسید نزدیک' : '');
+       return `<div class="ledger-row tx-row sup-row" role="button" tabindex="0" data-open-check="${esc(e.key)}">
+         <span class="name">
+-          <span class="tx-row-title">چک${e.p.checkNumber ? ' · ش ' + esc(e.p.checkNumber) : ''}</span>
+-          <span class="sub">سررسید ${e.p.dueDate ? faDate(e.p.dueDate) : '—'}${warn ? ' · <span class="accent-rust">' + warn + '</span>' : ''}</span>
++          <span class="tx-row-title">چک${e.p.checkSeries ? ' · سری ' + esc(e.p.checkSeries) : ''}${(e.p.serialNumber||e.p.checkNumber) ? ' · ' + esc(e.p.serialNumber||e.p.checkNumber) : ''}</span>
++          <span class="sub">${e.p.bankName||e.p.bank ? esc(e.p.bankName||e.p.bank) + ' · ' : ''}${e.p.sayadId ? 'صیادی ' + esc(e.p.sayadId) + ' · ' : ''}سررسید ${e.p.dueDate ? faDate(e.p.dueDate) : '—'}${warn ? ' · <span class="accent-rust">' + warn + '</span>' : ''}</span>
+         </span>
+         <span class="filler"></span>
+         <span class="amount tx-row-amount"><span class="tx-row-total">${toman(checkFace(e.p))} ت</span><span class="sup-badge is-${CHECK_TONE[st]}">${CHECK_LABEL[st]}</span>${chev}</span>
+--- a/js/views/watches.js
++++ b/js/views/watches.js
+@@ -187,7 +187,7 @@
+     if (typeof data === 'undefined' || !Array.isArray(data.checks)) return ids;
+     var todayMs = new Date(todayISO() + 'T00:00:00').getTime();
+     data.checks.forEach(function (ch) {
+-      if (!ch || ch.status === 'cleared' || !ch.dueDate || !ch.customerId) return;
++      if (!ch || ch.status === 'cleared' || ch.status === 'bounced' || !ch.dueDate || !ch.customerId) return;
+       var dueMs = new Date(String(ch.dueDate).slice(0, 10) + 'T00:00:00').getTime();
+       if (!isFinite(dueMs)) return;
+       if (Math.round((dueMs - todayMs) / 86400000) <= 3) ids[ch.customerId] = true;
+--- a/sw.js
++++ b/sw.js
+@@ -7,6 +7,7 @@
+  */
+ 'use strict';
+ 
++/* CHANGED: v163 -> v164 — expanded customer/supplier check metadata, native invoice payment sheet, and bounced-check receivable reversal. */
+ /* CHANGED: v156 -> v157 — named one-off customer identity, conversion and migration workflows; existing shell assets changed, so the offline cache must refresh. No new shell paths. */
+ /* CHANGED: v56 -> v57 (More bottom sheet converted to a dedicated full-page
+    SPA route #/more. New view js/views/more.js added to the precache list;
+@@ -87,7 +88,7 @@
+ /* CHANGED: v157 -> v158 — Hide named one-off identities below the four-valid-invoice threshold across dashboard surfaces; move legacy migration lookup into the searched one-off customer section. */
+ /* CHANGED: v159 -> v160 — Named One-Off UI/UX: potential-customer wording/badge, buyer input touch target and live identity feedback, styled legacy-history action. */
+ /* CHANGED: v161 -> v162 — route scroll-restoration fixes; router asset refresh only. */
+-const CACHE_NAME = 'baqeri-shell-v163';
++const CACHE_NAME = 'baqeri-shell-v164';
+ 
+ /* CHANGED: v117 -> v118 — Restored unified section-heading styling from the blue patch on top of the product purchase-history baseline. No prospect-evaluation UX, segment, data, schema or business-logic changes. */
+ 
+--- /dev/null
++++ b/tests/check-lifecycle/run.js
+@@ -0,0 +1,43 @@
++'use strict';
++const fs=require('fs'), vm=require('vm'), path=require('path');
++const src=fs.readFileSync(path.join(__dirname,'../../js/calc.js'),'utf8');
++const ctx={data:{
++  customers:[{id:'c1',openingBalance:0}],
++  invoices:[{id:'i1',customerId:'c1',date:'2026-12-01',number:1,total:1000,cashPaid:0,cardPaid:0,transferPaid:0,checkPaid:300,items:[]}],
++  payments:[],
++  checks:[{id:'ch1',customerId:'c1',invoiceId:'i1',amount:300,dueDate:'2026-12-20',status:'pending'}]
++}};
++vm.createContext(ctx); vm.runInContext(src,ctx);
++function eq(actual,expected,label){if(Math.abs(actual-expected)>1e-8) throw new Error(label+': expected '+expected+', got '+actual); console.log('PASS '+label);}
++eq(ctx.customerTotals('c1').balance,700,'pending check reduces customer debt');
++eq(ctx.invoiceOnRecordPaid(ctx.data.invoices[0]),300,'pending linked check counts as invoice payment');
++eq(ctx.customerFifoAllocation('c1').invRemain.i1,700,'pending linked check is included in FIFO');
++ctx.data.checks[0].status='bounced';
++eq(ctx.customerTotals('c1').balance,1000,'bounced check restores full customer debt');
++eq(ctx.invoiceOnRecordPaid(ctx.data.invoices[0]),0,'bounced linked check is reversed in invoice paid amount');
++eq(ctx.customerFifoAllocation('c1').invRemain.i1,1000,'bounced linked check is removed from FIFO');
++ctx.data.invoices[0].checkPaid=0;
++ctx.data.checks[0].invoiceId=null;
++ctx.data.checks[0].amount=250;
++eq(ctx.customerTotals('c1').balance,1000,'bounced unlinked check does not reduce customer debt');
++ctx.data.checks[0].status='pending';
++eq(ctx.customerTotals('c1').balance,750,'restoring bounced unlinked check reinstates its settlement');
++
++const ctx2={console,JSON,Math,Set,Map,Object,Array,String,Number,Boolean,RegExp,Error,Promise,isFinite,isNaN,parseInt,parseFloat,Symbol,Intl,Date,
++  setTimeout:()=>0,clearTimeout:()=>{},setInterval:()=>0,localStorage:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},
++  document:{getElementById:()=>null,createElement:()=>({}),addEventListener:()=>{},body:{},readyState:'complete'},navigator:{},location:{hash:''},addEventListener:()=>{},requestAnimationFrame:()=>{},
++  indexedDB:{},MutationObserver:undefined};
++ctx2.window=ctx2;ctx2.self=ctx2;ctx2.globalThis=ctx2;vm.createContext(ctx2);
++for(const f of ['js/models.js','js/ui.js','js/db.js','js/calc.js']){
++  vm.runInContext(fs.readFileSync(path.join(__dirname,'../../'+f),'utf8'),ctx2,{filename:f});
++}
++const normalized=vm.runInContext(`normalizeData({
++  customers:[{id:'c1',name:'مشتری'}], products:[], invoices:[], payments:[],
++  suppliers:[{id:'s1',name:'تامین‌کننده',payments:[{id:'sp1',method:'check',amount:20,faceAmount:20,checkSeries:'ب',serialNumber:'456',sayadId:'6543210987654321',bankName:'صادرات'}]}],
++  checks:[{id:'ch1',customerId:'c1',amount:10,date:'2026-12-01',issueDate:'2026-12-01',dueDate:'2026-12-20',
++    checkSeries:'الف',checkNumber:'123',serialNumber:'123',sayadId:'1234567890123456',bankName:'ملت',note:'توضیح',status:'bounced'}]
++})`,ctx2);
++if(normalized.checks[0].checkSeries!=='الف'||normalized.checks[0].sayadId!=='1234567890123456'||normalized.checks[0].status!=='bounced') throw new Error('check metadata/status not preserved by normalizeData');
++if(normalized.suppliers[0].payments[0].checkSeries!=='ب'||normalized.suppliers[0].payments[0].sayadId!=='6543210987654321') throw new Error('supplier check metadata not preserved');
++console.log('PASS check metadata and bounced status survive normalizeData');
++console.log('PASS supplier check metadata survives normalizeData');

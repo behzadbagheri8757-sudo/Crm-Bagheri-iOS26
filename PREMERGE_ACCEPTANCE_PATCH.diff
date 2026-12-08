@@ -1,0 +1,539 @@
+--- a/js/app.js
++++ b/js/app.js
+@@ -653,33 +653,54 @@
+ }
+ function getNamedOneOffMigrationReport(){
+   const aggregates=(data.customers||[]).filter(isAggregateOneOffCustomer);
++  const aggregateIds=new Set(aggregates.map(c=>c.id));
+   const groups=new Map();
++  const invoiceGroupById=new Map();
+   aggregates.forEach(function(c){
+     (data.invoices||[]).forEach(function(inv){
+       if(!inv || inv.customerId!==c.id || !String(inv.buyerName||'').trim()) return;
+       const name=String(inv.buyerName).trim(), normalized=normalizeOneOffBuyerName(name);
+       if(!normalized) return;
+       const key=String(c.id)+'|'+normalized;
+-      if(!groups.has(key)) groups.set(key,{key,aggregateId:c.id,aggregateName:c.name,name,normalized,invoices:[],linkedPayments:0,linkedChecks:0,unlinkedAllocationRefs:0,blockedReason:''});
+-      groups.get(key).invoices.push(inv);
++      if(!groups.has(key)) groups.set(key,{key,aggregateId:c.id,aggregateName:c.name,name,normalized,invoices:[],linkedPayments:0,linkedChecks:0,unlinkedPayments:0,unlinkedChecks:0,blockedReason:'',existingCustomers:[]});
++      const group=groups.get(key);
++      group.invoices.push(inv);
++      invoiceGroupById.set(String(inv.id),group);
+     });
+   });
+   const list=Array.from(groups.values());
+-  list.forEach(function(g){ g.invoiceIds=new Set(g.invoices.map(x=>String(x.id))); });
+   list.forEach(function(g){
+-    const ids=g.invoiceIds;
++    const ids=new Set(g.invoices.map(x=>String(x.id)));
+     const linkedP=(data.payments||[]).filter(p=>p && ids.has(String(p.invoiceId)));
+     const linkedC=(data.checks||[]).filter(c=>c && ids.has(String(c.invoiceId)));
+     g.linkedPayments=linkedP.length; g.linkedChecks=linkedC.length;
+     if(linkedP.some(p=>p.customerId!==g.aggregateId) || linkedC.some(c=>c.customerId!==g.aggregateId)) g.blockedReason='پرداخت یا چک متصل، customerId متفاوت دارد';
+-    const allocations=(data.payments||[]).concat(data.checks||[]).filter(function(x){
+-      return x && !x.invoiceId && Array.isArray(x.debtAllocations) && x.debtAllocations.some(a=>a && a.type==='invoice' && ids.has(String(a.invoiceId)));
+-    });
+-    g.unlinkedAllocationRefs=allocations.length;
+-    if(allocations.length) g.blockedReason='پرداخت/چک بدون invoiceId دارای تخصیص ثبت‌شده به این فاکتورهاست؛ انتقال خودکار برای حفظ FIFO مجاز نیست';
+-    const existing=namedOneOffMatches(g.name);
+-    if(existing.length>1) g.blockedReason='چند حساب یک‌بارمصرف با همین نام وجود دارد؛ انتخاب هویت لازم است';
+-    g.existingCustomerId=existing.length===1 ? existing[0].id : null;
++    g.invoiceIds=ids;
++  });
++  // A no-invoiceId receipt/check is attributable only when every stored allocation
++  // points to invoices belonging to this one exact named-buyer group.
++  const allocationRecords=(data.payments||[]).concat(data.checks||[]).filter(function(x){
++    return x && !x.invoiceId && aggregateIds.has(x.customerId) && Array.isArray(x.debtAllocations) && x.debtAllocations.some(a=>a && a.type==='invoice' && a.invoiceId);
++  });
++  allocationRecords.forEach(function(record){
++    const allocations=record.debtAllocations||[];
++    const refs=allocations.filter(a=>a && a.type==='invoice' && a.invoiceId);
++    const touched=[];
++    refs.forEach(function(a){ const g=invoiceGroupById.get(String(a.invoiceId)); if(g && touched.indexOf(g)===-1) touched.push(g); });
++    if(!touched.length) return;
++    const oneGroup=touched.length===1;
++    const allRefsKnown=refs.length===allocations.length && refs.every(a=>invoiceGroupById.get(String(a.invoiceId))===touched[0]);
++    const sameAggregate=oneGroup && record.customerId===touched[0].aggregateId;
++    if(oneGroup && allRefsKnown && sameAggregate){
++      const g=touched[0];
++      if((data.payments||[]).indexOf(record)>=0) g.unlinkedPayments++;
++      else g.unlinkedChecks++;
++    }else{
++      touched.forEach(function(g){ g.blockedReason='پرداخت/چک بدون invoiceId دارای تخصیص مبهم یا مشترک بین چند شخص است؛ انتقال متوقف شد'; });
++    }
++  });
++  list.forEach(function(g){
++    g.existingCustomers=namedOneOffMatches(g.name).map(function(c){return {id:c.id,name:c.name,phone:c.phone||'',balance:customerTotals(c.id).balance};});
+     delete g.invoiceIds;
+   });
+   const similarPairs=[];
+@@ -688,29 +709,44 @@
+     if((sameName && list[i].aggregateId!==list[j].aggregateId) || (list[i].aggregateId===list[j].aggregateId && oneOffNameSimilarity(list[i].name,list[j].name)))
+       similarPairs.push({a:list[i].name,b:list[j].name,sameName:sameName});
+   }
+-  const aggregateIds=new Set(aggregates.map(c=>c.id));
+   const unlinkedPayments=(data.payments||[]).filter(p=>p && aggregateIds.has(p.customerId) && !p.invoiceId).length;
+   const unlinkedChecks=(data.checks||[]).filter(c=>c && aggregateIds.has(c.customerId) && !c.invoiceId).length;
+   return {groups:list.sort((a,b)=>a.name.localeCompare(b.name,'fa')),invoiceCount:list.reduce((n,g)=>n+g.invoices.length,0),uniqueNames:list.length,ambiguousGroupCount:list.filter(g=>g.invoices.length>1).length,similarPairs,unlinkedPayments,unlinkedChecks};
+ }
+-async function migrateNamedOneOffBuyerGroup(groupKey){
++async function migrateNamedOneOffBuyerGroup(groupKey, targetChoice){
+   const report=getNamedOneOffMigrationReport();
+   const group=report.groups.find(g=>g.key===groupKey);
+   if(!group) return {ok:false,error:'گروه مهاجرت پیدا نشد یا قبلاً منتقل شده است'};
+   if(group.blockedReason) return {ok:false,error:group.blockedReason};
++  if(targetChoice!=='new' && String(targetChoice||'').indexOf('existing:')!==0) return {ok:false,error:'ابتدا حساب مقصد را انتخاب کنید'};
+   const invoices=(data.invoices||[]).filter(i=>i && i.customerId===group.aggregateId && normalizeOneOffBuyerName(i.buyerName)===group.normalized);
+   if(!invoices.length) return {ok:false,error:'فاکتور قابل انتقال وجود ندارد'};
+   const ids=new Set(invoices.map(i=>String(i.id)));
+   const linkedPayments=(data.payments||[]).filter(p=>p && ids.has(String(p.invoiceId)));
+   const linkedChecks=(data.checks||[]).filter(c=>c && ids.has(String(c.invoiceId)));
+   if(linkedPayments.some(p=>p.customerId!==group.aggregateId) || linkedChecks.some(c=>c.customerId!==group.aggregateId)) return {ok:false,error:'ارتباط پرداخت/چک با حساب عمومی ناسازگار است'};
+-  const blockers=(data.payments||[]).concat(data.checks||[]).filter(x=>x && !x.invoiceId && Array.isArray(x.debtAllocations) && x.debtAllocations.some(a=>a && a.type==='invoice' && ids.has(String(a.invoiceId))));
+-  if(blockers.length) return {ok:false,error:'پرداخت یا چک بدون invoiceId به این فاکتورها تخصیص دارد؛ انتقال امن بدون بررسی دستی ممکن نیست'};
++  const unlinkedCandidates=(data.payments||[]).concat(data.checks||[]).filter(function(x){
++    if(!x || x.invoiceId || x.customerId!==group.aggregateId || !Array.isArray(x.debtAllocations)) return false;
++    const a=x.debtAllocations;
++    return a.length>0 && a.every(function(row){return row && row.type==='invoice' && ids.has(String(row.invoiceId));});
++  });
++  const ambiguous=(data.payments||[]).concat(data.checks||[]).some(function(x){
++    if(!x || x.invoiceId || x.customerId!==group.aggregateId || !Array.isArray(x.debtAllocations)) return false;
++    const touches=x.debtAllocations.some(a=>a && a.type==='invoice' && ids.has(String(a.invoiceId)));
++    return touches && !unlinkedCandidates.includes(x);
++  });
++  if(ambiguous) return {ok:false,error:'پرداخت یا چک بدون invoiceId دارای تخصیص مبهم است؛ انتقال متوقف شد'};
+   const existing=namedOneOffMatches(group.name);
+-  if(existing.length>1) return {ok:false,error:'چند حساب هم‌نام وجود دارد؛ مهاجرت خودکار متوقف شد'};
++  let customer=null;
++  if(targetChoice==='new'){
++    customer=null;
++  }else{
++    const targetId=String(targetChoice).slice(9);
++    customer=existing.find(c=>c.id===targetId)||null;
++    if(!customer) return {ok:false,error:'حساب مقصد انتخاب‌شده معتبر نیست؛ فهرست حساب‌های هم‌نام را دوباره بررسی کنید'};
++  }
+   const snapshot=JSON.parse(JSON.stringify(data));
+   try{
+-    let customer=existing[0]||null;
+     if(!customer){
+       customer={id:uid(),name:group.name,ownerName:'',phone:'',address:'',region:'',route:'',note:'',openingBalance:0,visits:[],active:true,oneOff:true,oneOffType:'named',conversionEventSeq:0,conversionDeferredAtEventSeq:null};
+       data.customers.push(customer);
+@@ -718,8 +754,12 @@
+     invoices.forEach(i=>{i.customerId=customer.id;});
+     linkedPayments.forEach(p=>{p.customerId=customer.id;});
+     linkedChecks.forEach(c=>{c.customerId=customer.id;});
++    unlinkedCandidates.forEach(x=>{x.customerId=customer.id;});
++    // Stored debtAllocations remain intact as audit references (invoice IDs do not change).
++    // customerFifoAllocation recalculates the live FIFO from the moved records and new account ID.
++    if(typeof customerFifoAllocation==='function') customerFifoAllocation(customer.id);
+     await saveData();
+-    return {ok:true,customerId:customer.id,invoices:invoices.length,payments:linkedPayments.length,checks:linkedChecks.length};
++    return {ok:true,customerId:customer.id,invoices:invoices.length,payments:linkedPayments.length+unlinkedCandidates.filter(x=>(data.payments||[]).includes(x)).length,checks:linkedChecks.length+unlinkedCandidates.filter(x=>(data.checks||[]).includes(x)).length,allocationsPreserved:unlinkedCandidates.length};
+   }catch(e){ restoreDataInPlace(snapshot); return {ok:false,error:'ذخیره مهاجرت شکست خورد؛ تغییرات برگردانده شد'}; }
+ }
+ function namedOneOffConversionCandidates(){
+@@ -2662,6 +2702,55 @@
+   data.payments = (data.payments||[]).filter(function(p){ return p.invoiceId !== inv.id; });
+   data.checks = (data.checks||[]).filter(function(c){ return c.invoiceId !== inv.id; });
+ }
++function syncEditedInvoicePayments(cid, inv, cashPaid, cardPaid, transferPaid, checkPaid, checkDue, oldPayments, oldChecks, checkMeta){
++  if(!inv || !inv.id || !cid) return;
++  const date=inv.date||todayISO();
++  const oldP=(oldPayments||[]).slice();
++  const oldC=(oldChecks||[]).slice();
++  const nextPayments=[];
++  const distribute=function(rows,total){
++    const amount=Math.max(0,Number(total)||0);
++    if(!rows.length || amount<=0) return [];
++    const oldTotal=rows.reduce((sum,row)=>sum+(Number(row.amount)||0),0);
++    let remaining=amount;
++    return rows.map(function(row,index){
++      const part=index===rows.length-1 ? remaining : (oldTotal>0 ? amount*((Number(row.amount)||0)/oldTotal) : (index===0 ? amount : 0));
++      const rounded=index===rows.length-1 ? remaining : Math.round(part*100)/100;
++      remaining-=rounded;
++      return {row:row,amount:Math.max(0,rounded)};
++    }).filter(x=>x.amount>0);
++  };
++  [['cash',cashPaid],['card',cardPaid],['transfer',transferPaid]].forEach(function(pair){
++    const method=pair[0], amount=Number(pair[1])||0;
++    if(amount<=0) return;
++    const oldRows=oldP.filter(p=>p && p.method===method);
++    const rows=oldRows.length ? distribute(oldRows,amount) : [{row:{id:uid()},amount:amount}];
++    rows.forEach(function(item){
++      const row=item.row;
++      row.customerId=cid; row.date=date; row.amount=item.amount; row.method=method;
++      row.note='دریافت همراه فاکتور #'+(inv.number||'—'); row.invoiceId=inv.id;
++      nextPayments.push(row);
++    });
++  });
++  const nextChecks=[];
++  const checkAmount=Number(checkPaid)||0;
++  if(checkAmount>0){
++    const rows=oldC.length ? distribute(oldC,checkAmount) : [{row:{id:uid()},amount:checkAmount}];
++    rows.forEach(function(item,index){
++      const row=item.row;
++      row.customerId=cid; row.amount=item.amount;
++      // A single check follows the edited due date. Multiple historical checks retain
++      // their individual due dates and status/number while their aggregate is resized.
++      if(oldC.length<=1) row.dueDate=checkDue||date;
++      row.checkNumber=row.checkNumber || (checkMeta && checkMeta.checkNumber) || '';
++      row.status=row.status || (checkMeta && checkMeta.status) || 'pending';
++      row.invoiceId=inv.id;
++      nextChecks.push(row);
++    });
++  }
++  data.payments=(data.payments||[]).filter(p=>p.invoiceId!==inv.id).concat(nextPayments);
++  data.checks=(data.checks||[]).filter(c=>c.invoiceId!==inv.id).concat(nextChecks);
++}
+ 
+ function openInvoiceDetail(invId, cid){
+   AppRouter.navigate('/invoice', { id: invId });
+@@ -3061,8 +3150,15 @@
+     }
+   }
+ 
++  function buyerBalanceWithoutEditedInvoice(customerId){
++    let balance=customerTotals(customerId,invoiceCtx).balance;
++    if(editInv && editInv.customerId===customerId){
++      balance=balance-(Number(editInv.total)||0)+(Number(editInv.cashPaid)||0)+(Number(editInv.cardPaid)||0)+(Number(editInv.transferPaid)||0)+(Number(editInv.checkPaid)||0);
++    }
++    return balance;
++  }
+   function updateBuyerIdentityHeader(){
+-    if(!invoiceOneOff || editInv) return;
++    if(!invoiceOneOff) return;
+     const nameEl=document.querySelector('.inv-customer-name');
+     if(!nameEl) return;
+     let label=cust ? (cust.name||'—') : '—';
+@@ -3074,14 +3170,14 @@
+     nameEl.textContent=label;
+   }
+   function updateBuyerIdentityState(){
+-    if(!invoiceOneOff || editInv) return;
++    if(!invoiceOneOff) return;
+     const normalized=normalizeOneOffBuyerName(invoiceBuyerName);
+     const wrap=document.getElementById('f-buyer-identity-wrap');
+     const select=document.getElementById('f-buyer-identity');
+     const previousChoice=buyerIdentityChoice;
+     buyerIdentityMatches=normalized ? namedOneOffMatches(invoiceBuyerName) : [];
+     if(!normalized){
+-      buyerIdentityChoice=''; prevBalance=customerTotals(cid,invoiceCtx).balance;
++      buyerIdentityChoice=''; prevBalance=buyerBalanceWithoutEditedInvoice(cid);
+       if(wrap) wrap.hidden=true;
+     }else if(!buyerIdentityMatches.length){
+       buyerIdentityChoice='new'; prevBalance=0;
+@@ -3098,7 +3194,7 @@
+           return '<option value="'+value+'" '+(buyerIdentityChoice===value?'selected':'')+'>حساب قبلی '+enToFaDigits(String(index+1))+' · مانده '+toman(bal)+' ت'+esc(hint)+'</option>';
+         }).join('')+'<option value="new" '+(buyerIdentityChoice==='new'?'selected':'')+'>ساخت حساب مستقل جدید</option>';
+       }
+-      if(buyerIdentityChoice.indexOf('existing:')===0) prevBalance=customerTotals(buyerIdentityChoice.slice(9),invoiceCtx).balance;
++      if(buyerIdentityChoice.indexOf('existing:')===0) prevBalance=buyerBalanceWithoutEditedInvoice(buyerIdentityChoice.slice(9));
+       else prevBalance=0;
+     }
+     updateBuyerIdentityHeader();
+@@ -3108,7 +3204,7 @@
+     buyerIdentityChoice=value||'';
+     if(buyerIdentityChoice.indexOf('existing:')===0){
+       const targetId=buyerIdentityChoice.slice(9);
+-      prevBalance=customerTotals(targetId,invoiceCtx).balance;
++      prevBalance=buyerBalanceWithoutEditedInvoice(targetId);
+     }else if(buyerIdentityChoice==='new') prevBalance=0;
+     else prevBalance=0;
+     updateBuyerIdentityHeader();
+@@ -3190,8 +3286,8 @@
+               </div>
+               ${invoiceOneOff ? `<div class="inv-row">
+                 <label class="inv-row-label" for="f-buyer">نام خریدار <small>(اختیاری)</small></label>
+-                <input type="text" id="f-buyer" class="inv-row-input" autocomplete="off" placeholder="مثلاً: آقای رضایی" value="${esc(invoiceBuyerName)}" ${editInv?'disabled':''}>
+-                ${editInv?'<small class="inv-buyer-edit-hint">هویت مالی فاکتور در ویرایش تغییر نمی‌کند؛ سوابق قدیمی از بخش بررسی مهاجرت داشبورد منتقل می‌شوند.</small>':''}
++                <input type="text" id="f-buyer" class="inv-row-input" autocomplete="off" placeholder="مثلاً: آقای رضایی" value="${esc(invoiceBuyerName)}">
++                ${editInv?'<small class="inv-buyer-edit-hint">با ثبت نام، فاکتور و دریافت‌ها/چک‌های متصل به حساب مستقل همان شخص منتقل می‌شوند.</small>':''}
+                 <div id="f-buyer-identity-wrap" class="inv-buyer-identity-wrap" hidden>
+                   <label for="f-buyer-identity">این خریدار به کدام حساب تعلق دارد؟</label>
+                   <select id="f-buyer-identity"><option value="">انتخاب حساب یا ساخت حساب جدید</option></select>
+@@ -3953,7 +4049,7 @@
+         return;
+       }
+ 
+-      if(!editInv && invoiceOneOff && normalizeOneOffBuyerName(invoiceBuyerName) && buyerIdentityMatches.length && !buyerIdentityChoice){
++      if(invoiceOneOff && normalizeOneOffBuyerName(invoiceBuyerName) && buyerIdentityMatches.length && !buyerIdentityChoice){
+         showToast('حساب خریدار را انتخاب کنید یا حساب مستقل جدید بسازید');
+         btn.disabled=false;
+         return;
+@@ -3978,6 +4074,17 @@
+         // data در حافظه دقیقاً به همین حالت (قبل از هر تغییری) برمی‌گردد تا با
+         // آخرین نسخه‌ی موفق در IndexedDB ناهماهنگ نماند.
+         const previousData = JSON.parse(JSON.stringify(data));
++        let invoiceCustomerId=cid;
++        if(invoiceOneOff && normalizeOneOffBuyerName(invoiceBuyerName)){
++          if(buyerIdentityChoice.indexOf('existing:')===0){
++            invoiceCustomerId=buyerIdentityChoice.slice(9);
++            const selected=data.customers.find(c=>c.id===invoiceCustomerId);
++            if(!isNamedOneOffCustomer(selected)){ restoreDataInPlace(previousData); showToast('حساب انتخاب‌شده دیگر معتبر نیست'); btn.disabled=false; return; }
++          }else if(buyerIdentityChoice==='new'){
++            const namedCustomer={id:uid(),name:String(invoiceBuyerName).trim(),ownerName:'',phone:'',address:'',region:'',route:'',note:'',openingBalance:0,visits:[],active:true,oneOff:true,oneOffType:'named',conversionEventSeq:0,conversionDeferredAtEventSeq:null};
++            data.customers.push(namedCustomer); invoiceCustomerId=namedCustomer.id;
++          }else if(buyerIdentityMatches.length){ restoreDataInPlace(previousData); showToast('حساب خریدار را انتخاب کنید یا حساب مستقل جدید بسازید'); btn.disabled=false; return; }
++        }
+ 
+         // snapshot قبل از تغییر، برای تاریخچه و rollback احتمالی
+         const before = {
+@@ -3986,8 +4093,10 @@
+           newBalance:editInv.newBalance,
+         };
+         const checkMeta = existingCheck ? {checkNumber:existingCheck.checkNumber, status:existingCheck.status} : null;
++        const oldInvoicePayments=(data.payments||[]).filter(p=>p && p.invoiceId===editInv.id);
++        const oldInvoiceChecks=(data.checks||[]).filter(c=>c && c.invoiceId===editInv.id);
+ 
+-        // ۱) برگردوندن اثر فاکتور قبلی: موجودی کالاها + حذف پرداخت/چک مرتبط با همین فاکتور
++        // ۱) برگردوندن اثر فاکتور قبلی: موجودی کالاها + دریافت/چک‌های متصل
+         const oldItemsSnap = editInv.items;
+         const oldDateSnap = editInv.date;
+         revertInvoiceStockEffects(editInv);
+@@ -3996,6 +4105,8 @@
+         // ۲) به‌روزرسانی خود فاکتور با مقادیر جدید (همون id و شماره فاکتور حفظ می‌مونه)
+         if(invDueDate) editInv.dueDate = invDueDate; else delete editInv.dueDate;
+         { const bn = invoiceOneOff ? String(invoiceBuyerName||'').trim() : ''; if(bn) editInv.buyerName = bn; else delete editInv.buyerName; }
++        editInv.customerId=invoiceCustomerId;
++        if(invoiceCustomerId!==cid) delete editInv.visitId;
+         editInv.date = date; editInv.items = items; editInv.total = total; editInv.discount = discount; editInv.discountType = discountType;
+         editInv.prevBalance = prevBalance; editInv.cashPaid = cashPaid; editInv.cardPaid = cardPaid;
+         editInv.transferPaid = transferPaid; editInv.checkPaid = checkAmount; editInv.newBalance = newBalance;
+@@ -4004,18 +4115,18 @@
+         try{
+           applyInvoiceStockEffects(items, date, editInv, false);
+         }catch(e){
+-          editInv.date = oldDateSnap; editInv.items = oldItemsSnap;
+-          editInv.total = before.total; editInv.discount = before.discount; editInv.discountType = before.discountType;
+-          editInv.cashPaid = before.cashPaid; editInv.cardPaid = before.cardPaid;
+-          editInv.transferPaid = before.transferPaid; editInv.checkPaid = before.checkPaid;
+-          editInv.newBalance = before.newBalance;
+-          applyInvoiceStockEffects(oldItemsSnap, oldDateSnap, editInv, false);
+-          pushInvoicePayments(cid, editInv, before.cashPaid, before.cardPaid, before.transferPaid, before.checkPaid, checkDue, checkMeta);
++          // Stock application can fail after partially mutating inventory. Restore the
++          // complete pre-edit graph, including the original buyer identity and linked rows.
++          restoreDataInPlace(previousData);
+           appAlert((e && e.message) || 'موجودی کافی نیست یا موجودی FIFO با موجودی کالا ناسازگار است.');
+           btn.disabled = false;
+           return;
+         }
+-        pushInvoicePayments(cid, editInv, cashPaid, cardPaid, transferPaid, checkAmount, checkDue, checkMeta);
++        syncEditedInvoicePayments(invoiceCustomerId, editInv, cashPaid, cardPaid, transferPaid, checkAmount, checkDue, oldInvoicePayments, oldInvoiceChecks, checkMeta);
++        if(invoiceCustomerId!==cid && isNamedOneOffCustomer(data.customers.find(c=>c.id===invoiceCustomerId))){
++          const targetCustomer=data.customers.find(c=>c.id===invoiceCustomerId);
++          targetCustomer.conversionEventSeq=Math.max(0,Number(targetCustomer.conversionEventSeq)||0)+1;
++        }
+ 
+         // ۴) ثبت این ویرایش در تاریخچه‌ی خود فاکتور
+         editInv.editHistory = editInv.editHistory||[];
+@@ -4033,8 +4144,8 @@
+           btn.disabled = false;
+           return;
+         }
+-        try{ if(typeof reconcileAcksAfterInvoice === 'function') reconcileAcksAfterInvoice(cid, items); }catch(eAck){ console.warn('reconcileAcksAfterInvoice failed', eAck); }
+-        closeModal(); openInvoiceDetail(editInv.id, cid); render();
++        try{ if(typeof reconcileAcksAfterInvoice === 'function') reconcileAcksAfterInvoice(invoiceCustomerId, items); }catch(eAck){ console.warn('reconcileAcksAfterInvoice failed', eAck); }
++        closeModal(); openInvoiceDetail(editInv.id, invoiceCustomerId); render();
+         showToast('فاکتور ویرایش شد؛ موجودی و حساب مشتری اصلاح شد');
+         return;
+       }
+@@ -4132,7 +4243,7 @@
+         closeModal(); openCustomerDetail(invoiceCustomerId);
+       });
+     });
+-    if(invoiceBuyerName && !editInv) updateBuyerIdentityState();
++    if(invoiceBuyerName) updateBuyerIdentityState();
+   }
+   renderSheet();
+ }
+--- a/js/models.js
++++ b/js/models.js
+@@ -69,8 +69,13 @@
+ }
+ function isNamedOneOffCustomer(c){ return !!(c && c.oneOff && c.oneOffType === 'named'); }
+ function normalizeOneOffBuyerName(value){
+-  return String(value == null ? '' : value).trim()
+-    .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[\s\u200c]+/g, ' ').toLowerCase();
++  // Identity key: Persian/Arabic letter variants and all whitespace are ignored.
++  // Thus «محمدعلیزاده»، «محمد علیزاده» and ZWNJ variants resolve to one exact key.
++  return String(value == null ? '' : value)
++    .normalize('NFKC')
++    .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
++    .replace(/[\s\u200c\u200d\ufeff]+/g, '')
++    .toLowerCase();
+ }
+ function isValidOneOffConversionInvoice(inv){
+   if(!inv || !inv.id || inv.deletedAt || inv.isDeleted || inv.deleted === true || inv.voidedAt || inv.isVoided || inv.voided === true || inv.cancelled === true || inv.isDraft) return false;
+--- a/js/views/customers.js
++++ b/js/views/customers.js
+@@ -258,7 +258,7 @@
+           ? ('آخرین خرید: ' + Math.max(0, Math.round(days)) + ' روز پیش')
+           : 'هنوز خریدی ثبت نشده';
+         const oneOffInvoiceCount = oneOffMode
+-          ? (typeof oneOffValidInvoiceCount === 'function' ? oneOffValidInvoiceCount(c.id, data) : customerInvoices(c.id, custCtx).length)
++          ? (typeof oneOffValidInvoiceCount === 'function' ? oneOffValidInvoiceCount(c.id, data) : customerInvoices(c.id, custCtx).filter(function(inv){ return typeof isValidOneOffConversionInvoice === 'function' ? isValidOneOffConversionInvoice(inv) : !!(inv && inv.id && !inv.deletedAt && !inv.isDeleted && inv.deleted !== true && !inv.voidedAt && !inv.isVoided && inv.voided !== true && inv.cancelled !== true && !inv.isDraft && inv.type !== 'return' && inv.kind !== 'return' && inv.isReturn !== true && !['draft','deleted','void','voided','cancelled','canceled','aborted','return'].includes(String(inv.status||'').toLowerCase())); }).length)
+           : 0;
+         const oneOffPaymentCount = oneOffMode ? customerPayments(c.id, custCtx).length : 0;
+         const metaText = oneOffMode
+--- a/js/views/dashboard.js
++++ b/js/views/dashboard.js
+@@ -727,9 +727,13 @@
+         var report=typeof getNamedOneOffMigrationReport==='function' ? getNamedOneOffMigrationReport() : null;
+         var group=report && report.groups.find(function(g){return g.key===key;});
+         if(!group || group.blockedReason) return;
+-        var ok=await appConfirm('تمام فاکتورهای دارای نام دقیق «'+group.name+'» و پرداخت‌ها/چک‌های متصل به آن‌ها به یک حساب مستقل منتقل شوند؟ نام‌های مشابه ادغام نمی‌شوند.');
++        var targetSelect=Array.from(root.querySelectorAll('[data-oneoff-target]')).find(function(el){return el.getAttribute('data-oneoff-target')===key;});
++        var targetChoice=targetSelect ? targetSelect.value : '';
++        if(!targetChoice){ if(typeof showToast==='function') showToast('ابتدا حساب مقصد را انتخاب کنید'); return; }
++        var targetLabel=targetChoice==='new' ? 'حساب مستقل جدید' : ((group.existingCustomers||[]).find(function(c){return 'existing:'+c.id===targetChoice;})||{}).name||'حساب انتخاب‌شده';
++        var ok=await appConfirm('سوابق دارای نام دقیق «'+group.name+'» به «'+targetLabel+'» منتقل شوند؟ این عملیات فقط با تأیید شما انجام می‌شود.');
+         if(!ok) return;
+-        var result=await migrateNamedOneOffBuyerGroup(key);
++        var result=await migrateNamedOneOffBuyerGroup(key,targetChoice);
+         if(result && result.ok){ if(typeof showToast==='function') showToast('سوابق به حساب مستقل منتقل شد'); if(typeof render==='function') render(); }
+         else if(typeof appAlert==='function') appAlert((result && result.error) || 'مهاجرت انجام نشد');
+       }
+@@ -815,8 +819,11 @@
+       if(!groups.length) return '';
+       var cards=groups.map(function(g){
+         var reviewHint=g.invoices.length>1 ? '<p class="named-oneoff-migration-warning">همهٔ فاکتورهای دارای این نام دقیق به یک حساب منتقل می‌شوند؛ فقط در صورت تأیید تعلق آن‌ها به یک شخص ادامه دهید.</p>' : '';
+-        var state=g.blockedReason ? '<p class="named-oneoff-migration-warning">'+esc(g.blockedReason)+'</p>' : '<button type="button" data-oneoff-migrate="'+esc(g.key)+'">تأیید هویت و انتقال سوابق این نام</button>';
+-        return '<article class="named-oneoff-migration-row"><div><strong>'+esc(g.name)+'</strong><span>'+faDigits(g.invoices.length)+' فاکتور · '+faDigits(g.linkedPayments)+' پرداخت متصل · '+faDigits(g.linkedChecks)+' چک متصل</span>'+reviewHint+'</div>'+state+'</article>';
++        var allocated=(g.unlinkedPayments||0)+(g.unlinkedChecks||0);
++        var allocatedHint=allocated ? '<span>'+faDigits(g.unlinkedPayments||0)+' پرداخت و '+faDigits(g.unlinkedChecks||0)+' چک بدون invoiceId با تخصیص مشخص</span>' : '';
++        var options='<option value="">انتخاب حساب مقصد…</option>'+(g.existingCustomers||[]).map(function(c){return '<option value="existing:'+esc(c.id)+'">حساب موجود: '+esc(c.name)+' · مانده '+toman(c.balance)+' ت'+(c.phone?' · '+esc(c.phone):'')+'</option>';}).join('')+'<option value="new">ساخت حساب مستقل جدید</option>';
++        var state=g.blockedReason ? '<p class="named-oneoff-migration-warning">'+esc(g.blockedReason)+'</p>' : '<div class="named-oneoff-migration-target"><select data-oneoff-target="'+esc(g.key)+'">'+options+'</select><button type="button" data-oneoff-migrate="'+esc(g.key)+'">تأیید هویت و انتقال سوابق این نام</button></div>';
++        return '<article class="named-oneoff-migration-row"><div><strong>'+esc(g.name)+'</strong><span>'+faDigits(g.invoices.length)+' فاکتور · '+faDigits(g.linkedPayments)+' پرداخت متصل · '+faDigits(g.linkedChecks)+' چک متصل</span>'+allocatedHint+reviewHint+'</div>'+state+'</article>';
+       }).join('');
+       return '<section class="dashboard-block named-oneoff-migration"><div class="dashboard-block-head"><div class="dash-section-label"><span>سوابق قدیمی منطبق با جست‌وجو</span></div></div><div class="named-oneoff-migration-list">'+cards+'</div></section>';
+     },
+--- a/sw.js
++++ b/sw.js
+@@ -85,7 +85,7 @@
+ /* Previous v110 -> v111 — 00-chrome.css and 10-disclosure.css were missing from PRECACHE_URLS (first load / offline showed unstyled header and disclosure surfaces until the network fetch finished). Both added; cache bumped so devices re-fetch the updated CSS instead of serving the stale cached copy. */
+ /* CHANGED: v98 -> v99 (Soft iOS look: CSS-only visual refresh — tokens in visual-grammar.css and a new layer at the end of visual-grammar-pages.css. No asset list, route or business logic changed.) */
+ /* CHANGED: v157 -> v158 — Hide named one-off identities below the four-valid-invoice threshold across dashboard surfaces; move legacy migration lookup into the searched one-off customer section. */
+-const CACHE_NAME = 'baqeri-shell-v158';
++const CACHE_NAME = 'baqeri-shell-v159';
+ 
+ /* CHANGED: v117 -> v118 — Restored unified section-heading styling from the blue patch on top of the product purchase-history baseline. No prospect-evaluation UX, segment, data, schema or business-logic changes. */
+ 
+--- a/tests/named-oneoff-conversion/run.js
++++ b/tests/named-oneoff-conversion/run.js
+@@ -21,6 +21,7 @@
+ function clone(x){return JSON.parse(JSON.stringify(x));}
+ (async()=>{
+   t('0 modules load',loadErrors.length===0,loadErrors.join('\n'));
++  t('0a buyer normalization unifies Persian/Arabic yeh, kaf, spaces and ZWNJ',evalIn("normalizeOneOffBuyerName('محمدعلیزاده')===normalizeOneOffBuyerName('محمد علیزاده') && normalizeOneOffBuyerName('محمّد')===normalizeOneOffBuyerName('محمّد') && normalizeOneOffBuyerName('علي كاظم')===normalizeOneOffBuyerName('علی کاظم')"));
+   if(loadErrors.length){console.log(loadErrors.join('\n'));process.exit(1);}
+ 
+   // 1) The three identity states remain distinct.
+@@ -81,6 +82,9 @@
+   t('12b legacy migration details are not rendered without a name search',ctx.NamedOneOffMigrationUI.renderForSearch('')==='');
+   const dashboardSource=fs.readFileSync(path.join(ROOT,'js/views/dashboard.js'),'utf8');
+   const customersSource=fs.readFileSync(path.join(ROOT,'js/views/customers.js'),'utf8');
++  const appSource=fs.readFileSync(path.join(ROOT,'js/app.js'),'utf8');
++  t('12g one-off fallback invoice count filters through valid-invoice predicate',customersSource.includes('customerInvoices(c.id, custCtx).filter(function(inv)')&&customersSource.includes('isValidOneOffConversionInvoice(inv)'));
++  t('12h aggregate invoice edit exposes buyer name and target identity selector',appSource.includes('id=\"f-buyer\"')&&!appSource.includes('value=\"${esc(invoiceBuyerName)}\" ${editInv?\'disabled\':\'\'}')&&appSource.includes('syncEditedInvoicePayments(invoiceCustomerId'));
+   t('12c dashboard no longer renders the legacy named-buyer migration report',!dashboardSource.includes('namedOneOffMigrationHtml()')&&!dashboardSource.includes('namedOneOffMigration +'));
+   t('12d one-off customer section filters by named identity and name only',customersSource.includes("custFilter === 'oneoff'")&&customersSource.includes('return name.includes(q)')&&customersSource.includes('customerPayments(c.id, custCtx).length'));
+   t('12e dashboard activity, actions, checks and attention use the four-invoice visibility gate',dashboardSource.includes('dashboardVisibleCustomerById(inv && inv.customerId)')&&dashboardSource.includes('if(!dashboardVisibleCustomerById(c.id)) return;')&&dashboardSource.includes('dashboardVisibleCustomerById(a.customerId)')&&dashboardSource.includes('dashboardVisibleCustomerById(c.customerId)'));
+@@ -89,22 +93,57 @@
+   // 13) Atomic migration moves invoices and only their linked payments/checks.
+   const group=report.groups.find(g=>g.name==='علی رضایی');
+   const before=evalIn("customerTotals('misc').balance");
+-  const migrated=await ctx.migrateNamedOneOffBuyerGroup(group.key);
++  const migrated=await ctx.migrateNamedOneOffBuyerGroup(group.key,'new');
+   const after=evalIn("customerTotals('misc').balance + customerTotals('"+(migrated.customerId||'')+"').balance");
+   t('13 migration moves invoice, linked payment and linked check to one independent ID',migrated.ok&&evalIn("data.invoices.filter(i=>i.id==='i1'||i.id==='i2').every(i=>i.customerId==='"+migrated.customerId+"') && data.payments.filter(p=>p.invoiceId==='i1'||p.invoiceId==='i2').every(p=>p.customerId==='"+migrated.customerId+"') && data.checks.find(c=>c.id==='c1').customerId==='"+migrated.customerId+"'"));
+   t('14 payments/checks without invoiceId remain in public aggregate',evalIn("data.payments.find(p=>p.id==='p0').customerId==='misc' && data.checks.find(c=>c.id==='c0').customerId==='misc'"));
+   t('15 migration preserves combined account balance',Math.abs(before-after)<1e-9,`before=${before}, after=${after}`);
+-  const second=await ctx.migrateNamedOneOffBuyerGroup(group.key);
+-  t('16 migration is idempotent and does not create duplicate customers',!second.ok&&evalIn("data.customers.filter(c=>c.oneOffType==='named'&&normalizeOneOffBuyerName(c.name)==='علی رضایی').length===1"));
++  const second=await ctx.migrateNamedOneOffBuyerGroup(group.key,'new');
++  t('16 migration is idempotent and does not create duplicate customers',!second.ok&&evalIn("data.customers.filter(c=>c.oneOffType==='named'&&normalizeOneOffBuyerName(c.name)==='علیرضایی').length===1"));
+ 
+-  // 17) Unsafe allocation and similar names are never guessed or auto-merged.
++  // 17) Exact single-person allocations move with the person; mixed allocations block.
+   d=seed({customers:[{id:'misc',name:'متفرقه',oneOff:true,oneOffType:'aggregate'}],
+     invoices:[{id:'i1',customerId:'misc',buyerName:'علی رضایی',total:1000,items:[]},{id:'i2',customerId:'misc',buyerName:'علی رضاییان',total:1000,items:[]}],
+-    payments:[{id:'p1',customerId:'misc',amount:100,method:'cash',debtAllocations:[{type:'invoice',invoiceId:'i1',amount:100}]}]});
++    payments:[{id:'p1',customerId:'misc',amount:100,method:'cash',debtAllocations:[{type:'invoice',invoiceId:'i1',amount:100}]}],checks:[{id:'c1',customerId:'misc',amount:50,dueDate:'2026-11-28',debtAllocations:[{type:'invoice',invoiceId:'i1',amount:50}]}]});
+   const unsafe=evalIn('getNamedOneOffMigrationReport()');
+   t('17a similar names are reported as ambiguous but remain separate groups',unsafe.groups.length===2&&unsafe.similarPairs.length===1);
+-  const blocked=await ctx.migrateNamedOneOffBuyerGroup(unsafe.groups.find(g=>g.name==='علی رضایی').key);
+-  t('17b migration refuses to move an invoice allocated by an unlinked aggregate payment',!blocked.ok&&evalIn("data.invoices.find(i=>i.id==='i1').customerId==='misc' && data.customers.length===1"));
++  const targetGroup=unsafe.groups.find(g=>g.name==='علی رضایی');
++  t('17b exact single-person allocations on payment and check are recognized as migratable',targetGroup.unlinkedPayments===1&&targetGroup.unlinkedChecks===1&&!targetGroup.blockedReason);
++  const missingChoice=await ctx.migrateNamedOneOffBuyerGroup(targetGroup.key);
++  t('17c migration requires explicit destination selection',!missingChoice.ok&&evalIn("data.invoices.find(i=>i.id==='i1').customerId==='misc'"));
++  const originalFifo=ctx.customerFifoAllocation; let fifoRecalcCalls=0;
++  ctx.customerFifoAllocation=function(cid){fifoRecalcCalls++;return originalFifo(cid);};
++  const moved=await ctx.migrateNamedOneOffBuyerGroup(targetGroup.key,'new');
++  ctx.customerFifoAllocation=originalFifo;
++  t('17d unlinked payment and check move with invoice and stored allocations are preserved',moved.ok&&evalIn("data.payments.find(p=>p.id==='p1').customerId===data.invoices.find(i=>i.id==='i1').customerId && data.checks.find(c=>c.id==='c1').customerId===data.invoices.find(i=>i.id==='i1').customerId && data.payments.find(p=>p.id==='p1').debtAllocations[0].invoiceId==='i1' && data.checks.find(c=>c.id==='c1').debtAllocations[0].invoiceId==='i1'"));
++  t('17d1 live FIFO is recalculated after moving allocated payment/check records',fifoRecalcCalls===1);
++  // A receipt split across two named people is ambiguous and must stop both migrations.
++  d=seed({customers:[{id:'misc',name:'متفرقه',oneOff:true,oneOffType:'aggregate'}],
++    invoices:[{id:'ia',customerId:'misc',buyerName:'علی',total:1000,items:[]},{id:'ib',customerId:'misc',buyerName:'رضا',total:1000,items:[]}],
++    checks:[{id:'mix',customerId:'misc',amount:200,debtAllocations:[{type:'invoice',invoiceId:'ia',amount:100},{type:'invoice',invoiceId:'ib',amount:100}]}]});
++  const mixed=evalIn('getNamedOneOffMigrationReport()');
++  t('17e mixed-person allocation is explicitly blocked as ambiguous',mixed.groups.every(g=>!!g.blockedReason));
++  const mixedMove=await ctx.migrateNamedOneOffBuyerGroup(mixed.groups[0].key,'new');
++  t('17f ambiguous allocation is not moved',!mixedMove.ok&&evalIn("data.checks[0].customerId==='misc' && data.customers.length===1"));
++
++  // 17g an exact existing account is a user choice, never silently auto-selected.
++  d=seed({customers:[{id:'misc',name:'متفرقه',oneOff:true,oneOffType:'aggregate'},{id:'named-existing',name:'محمد علیزاده',oneOff:true,oneOffType:'named'}],
++    invoices:[{id:'old-name',customerId:'misc',buyerName:'محمدعلیزاده',total:100,items:[]}],payments:[],checks:[]});
++  const exactGroup=evalIn('getNamedOneOffMigrationReport().groups[0]');
++  const noTarget=await ctx.migrateNamedOneOffBuyerGroup(exactGroup.key);
++  t('17g existing same-name account requires explicit user selection',!noTarget.ok&&d.invoices[0].customerId==='misc');
++  const useExisting=await ctx.migrateNamedOneOffBuyerGroup(exactGroup.key,'existing:named-existing');
++  t('17h normalized exact existing account receives invoice when user selects it',useExisting.ok&&d.invoices[0].customerId==='named-existing'&&d.customers.length===2);
++
++  // 17i invoice edit moves linked rows in place and preserves their stable IDs.
++  d=seed({customers:[{id:'misc',name:'متفرقه',oneOff:true,oneOffType:'aggregate'},{id:'named',name:'محمد',oneOff:true,oneOffType:'named'}],
++    invoices:[{id:'edit-inv',customerId:'misc',number:17,date:'2026-11-29',total:500,cashPaid:100,checkPaid:50,items:[]}],
++    payments:[{id:'cash-row',customerId:'misc',date:'2026-11-29',amount:100,method:'cash',invoiceId:'edit-inv'}],
++    checks:[{id:'check-row',customerId:'misc',amount:50,dueDate:'2026-12-05',checkNumber:'CHK-17',status:'pending',invoiceId:'edit-inv'}]});
++  const editInv=d.invoices[0], oldPay=d.payments.slice(), oldCheck=d.checks.slice();
++  ctx.revertInvoicePayments(editInv); editInv.customerId='named';
++  ctx.syncEditedInvoicePayments('named',editInv,125,0,0,75,'2026-12-10',oldPay,oldCheck,{checkNumber:'CHK-17',status:'pending'});
++  t('17i edited invoice keeps linked payment/check IDs while moving customerId and invoiceId',d.payments.length===1&&d.checks.length===1&&d.payments[0].id==='cash-row'&&d.checks[0].id==='check-row'&&d.payments[0].customerId==='named'&&d.checks[0].customerId==='named'&&d.payments[0].invoiceId==='edit-inv'&&d.checks[0].invoiceId==='edit-inv'&&d.payments[0].amount===125&&d.checks[0].amount===75&&d.checks[0].checkNumber==='CHK-17');
+ 
+   // 18) Save failure rolls back migration; backup/restore preserves identity fields and links.
+   d=seed({customers:[{id:'misc',name:'متفرقه',oneOff:true,oneOffType:'aggregate'}],invoices:[{id:'i1',customerId:'misc',buyerName:'حسن',total:100,items:[]}],payments:[],checks:[]});
+--- a/tests/quick-view-summary/run.js
++++ b/tests/quick-view-summary/run.js
+@@ -9,7 +9,7 @@
+   document:{getElementById:()=>null,createElement:()=>({}),addEventListener:noop,body:{}},navigator:{},location:{hash:''},addEventListener:noop,requestAnimationFrame:noop};
+ ctx.__QV_DEBUG=true;ctx.window=ctx;ctx.self=ctx;ctx.globalThis=ctx;vm.createContext(ctx);
+ const run=(f,src)=>vm.runInContext(src,ctx,{filename:f});
+-['js/models.js','js/ui.js','js/calc.js','js/computation-bank.js'].forEach(f=>run(f,fs.readFileSync(path.join(ROOT,f),'utf8')));
++['js/models.js','js/ui.js','js/calc.js','js/computation-bank.js','js/intelligence/sku_intelligence.js'].forEach(f=>run(f,fs.readFileSync(path.join(ROOT,f),'utf8')));
+ const app=fs.readFileSync(path.join(ROOT,'js/app.js'),'utf8');
+ const i0=app.indexOf('window.BagheriPresent = (function'), i1=app.indexOf('function openAddVisit(cid){');
+ run('BagheriPresent',app.slice(i0,i1));
+@@ -54,7 +54,7 @@
+ s=setup(base({checks:[{id:'k3',customerId:'c1',status:'pending',amount:100,dueDate:fut(9)}]}));
+ t('5c due in 9 days → no alert',s.priorityAlert===null);
+ const items=ids=>ids.map(id=>({productId:id,qty:2,price:500}));
+-s=setup(base({invoices:[inv('i1',day(9),items(['p1','p2','p3','p4']))]}));
++s=setup(base({invoices:[inv('i1',day(90),items(['p1','p2','p3','p4'])),inv('i2',day(60),items(['p1','p2','p3','p4'])),inv('i3',day(30),items(['p1','p2','p3','p4']))]}));
+ const ids=s.suggestedProducts.map(p=>p.productId);
+ t('6 stock 0 excluded',ids.indexOf('p2')<0);
+ t('7 stock null (unknown) kept',ids.indexOf('p3')>=0);
+@@ -63,10 +63,10 @@
+ s=setup(base({customers:cust([V(day(12),'10:00','p1','rejected','still_stock','unknown')]),invoices:[inv('i1',day(30))]}));
+ t('9 last reaction rejected → shown with real text',s.productsToCheck.length===1&&/کشمش/.test(s.productsToCheck[0].text)&&/هنوز موجودی دارد/.test(s.productsToCheck[0].text));
+ t('9b product in check list is NOT also suggested',s.suggestedProducts.every(p=>p.productId!=='p1'));
+-s=setup(base({customers:cust([V(day(12),'10:00','p1','rejected','still_stock')]),invoices:[inv('i1',day(5))]}));
+-t('8 rejected then bought later → not shown',s.productsToCheck.length===0&&s.suggestedProducts.some(p=>p.productId==='p1'));
++s=setup(base({customers:cust([V(day(50),'10:00','p1','rejected','still_stock')]),invoices:[inv('i1',day(100)),inv('i2',day(70)),inv('i3',day(40))]}));
++t('8 rejected then bought later → no longer in check list; due cycle can be suggested',s.productsToCheck.length===0&&s.suggestedProducts.some(p=>p.productId==='p1'));
+ s=setup(base({customers:cust([V(day(12),'10:00','p1','deferred')]),invoices:[inv('i1',day(30))]}));
+-t('10 last reaction deferred → not shown',s.productsToCheck.length===0);
++t('10 last reaction deferred → shown only in the check list, never as a suggestion',s.productsToCheck.length===1&&s.productsToCheck[0].kind==='deferred'&&s.suggestedProducts.every(p=>p.productId!=='p1'));
+ s=setup(base({customers:cust([V(day(20),'10:00','p1','rejected','price'),V(day(10),'10:00','p1','accepted')]),invoices:[inv('i1',day(30))]}));
+ t('11a rejected earlier, accepted later → not shown',s.productsToCheck.length===0);
+ s=setup(base({customers:cust([V(day(20),'10:00','p1','accepted'),V(day(10),'10:00','p1','rejected','competitor')]),invoices:[inv('i1',day(30))]}));

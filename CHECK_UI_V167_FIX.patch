@@ -1,0 +1,161 @@
+--- a/js/app.js
++++ b/js/app.js
+@@ -1318,8 +1318,8 @@
+     <div class="field"><label>شناسه صیادی (۱۶ رقم)</label><input id="f-check-sayad" inputmode="numeric" maxlength="16" autocomplete="off"></div>
+     <div class="field"><label>بانک صادرکننده</label><input id="f-check-bank" autocomplete="off"></div>
+     <div class="field"><label>مبلغ (تومان)</label><input id="f-amount" type="text" inputmode="decimal"></div>
+-    <div class="field"><label>تاریخ صدور</label>${shamsiDateInputHTML('f-check-issue', todayISO())}</div>
+-    <div class="field"><label>تاریخ وصول</label>${shamsiDateInputHTML('f-due', todayISO())}</div>
++    <div class="field"><label>تاریخ صدور</label>${shamsiDateInputHTML('f-check-issue', todayISO(), { mode: 'calendar' })}</div>
++    <div class="field"><label>تاریخ وصول</label>${shamsiDateInputHTML('f-due', todayISO(), { mode: 'calendar' })}</div>
+     <div class="field"><label>توضیحات</label><textarea id="f-check-note" rows="2"></textarea></div>
+     <div class="btn-row"><button class="btn" id="save-check">ثبت</button></div>
+   `, {dirtyCheck:true});
+@@ -3448,16 +3448,16 @@
+               <label for="f-check">مبلغ چک</label>
+               <input id="f-check" type="text" inputmode="decimal" value="${payInputText(checkAmount)}" placeholder="مبلغ چک را وارد کنید">
+               <!-- تاریخ سررسید قبل از دکمهٔ ثبت می‌آید تا کاربر قبل از ثبت به آن برسد -->
+-              <div class="inv-payment-check-due" id="check-due-wrap" style="display:${checkAmount>0?'block':'none'};">
+-                <label for="f-check-due">تاریخ سررسید چک</label>
+-                ${shamsiDateInputHTML('f-check-due', checkDue)}
++              <div class="inv-payment-check-due" id="check-due-wrap">
++                <label for="f-check-due">تاریخ وصول / سررسید چک</label>
++                ${shamsiDateInputHTML('f-check-due', checkDue, { mode: 'calendar' })}
+               </div>
+               <div class="inv-check-details">
+                 <label for="f-check-series">شماره سری</label><input id="f-check-series" type="text" value="${esc(checkMeta.checkSeries)}" autocomplete="off">
+                 <label for="f-check-serial">شماره سریال</label><input id="f-check-serial" type="text" inputmode="numeric" value="${esc(checkMeta.checkNumber)}" autocomplete="off">
+                 <label for="f-check-sayad">شناسه صیادی (۱۶ رقم)</label><input id="f-check-sayad" type="text" inputmode="numeric" maxlength="16" value="${esc(checkMeta.sayadId)}" autocomplete="off">
+                 <label for="f-check-bank">بانک صادرکننده</label><input id="f-check-bank" type="text" value="${esc(checkMeta.bankName)}" autocomplete="off">
+-                <label for="f-check-issue">تاریخ صدور</label>${shamsiDateInputHTML('f-check-issue', checkMeta.issueDate)}
++                <label for="f-check-issue">تاریخ صدور</label>${shamsiDateInputHTML('f-check-issue', checkMeta.issueDate, { mode: 'calendar' })}
+                 <label for="f-check-note">توضیحات</label><textarea id="f-check-note" rows="2">${esc(checkMeta.note)}</textarea>
+               </div>
+               <button type="button" class="inv-payment-confirm" data-payment-confirm="check">ثبت دریافت چک</button>
+@@ -3908,8 +3908,6 @@
+             const dueVisible = panel.querySelector('.shamsi-date-field');
+             const jDue = (typeof isoToJalali === 'function') ? isoToJalali(desiredDue) : null;
+             if(dueVisible && jDue) dueVisible.value = enToFaDigits(jDue[0] + '/' + jDue[1] + '/' + jDue[2]);
+-            const dueWrap = panel.querySelector('#check-due-wrap');
+-            if(dueWrap && input && parseFloat(faToEnDigits(input.value))>0) dueWrap.style.display = 'block';
+           }
+         }
+       });
+@@ -3957,10 +3955,6 @@
+             try { el.setSelectionRange(pos, pos); } catch(_e2){}
+           }
+         }
+-        if(method==='check'){
+-          const dueWrap = document.getElementById('check-due-wrap');
+-          if(dueWrap) dueWrap.style.display = v>0 ? 'block' : 'none';
+-        }
+       });
+     });
+     document.querySelectorAll('.inv-payment-panel input[type="text"]').forEach(inp=>inp.addEventListener('input', ()=>clearFieldError(inp)));
+@@ -4042,10 +4036,11 @@
+       dueDateEl.addEventListener('change', syncDueDate);
+     }
+     const checkDueEl = document.getElementById('f-check-due');
+-    if(checkDueEl) checkDueEl.addEventListener('input', e=>{
+-      pendingPayment.checkDue = e.target.value;
+-      checkDue = e.target.value || todayISO();
+-    });
++    if(checkDueEl) {
++      const syncCheckDue = e=>{ pendingPayment.checkDue = e.target.value; checkDue = e.target.value || todayISO(); };
++      checkDueEl.addEventListener('input', syncCheckDue);
++      checkDueEl.addEventListener('change', syncCheckDue);
++    }
+     document.getElementById('f-discount').addEventListener('input', e=>{
+       let v = parseFloat(faToEnDigits(e.target.value))||0;
+       if(discountType==='percent') v = Math.min(100, Math.max(0, v));
+--- a/js/views/supplier.js
++++ b/js/views/supplier.js
+@@ -695,8 +695,8 @@
+     openSheet(`
+       <h3>ویرایش مشخصات چک</h3>
+       <div class="field"><label>مبلغ (تومان)</label><input id="f-amount" type="text" inputmode="decimal" value="${checkFace(p) || ''}"></div>
+-      <div class="field"><label>تاریخ صدور</label>${shamsiDateInputHTML('f-date', p.issueDate || p.date || todayISO())}</div>
+-      <div class="field"><label>تاریخ سررسید</label>${shamsiDateInputHTML('f-due', p.dueDate || todayISO())}</div>
++      <div class="field"><label>تاریخ صدور</label>${shamsiDateInputHTML('f-date', p.issueDate || p.date || todayISO(), { mode: 'calendar' })}</div>
++      <div class="field"><label>تاریخ سررسید</label>${shamsiDateInputHTML('f-due', p.dueDate || todayISO(), { mode: 'calendar' })}</div>
+       <div class="field"><label>شماره سری</label><input id="f-check-series" value="${esc(p.checkSeries || '')}"></div>
+       <div class="field"><label>شماره سریال</label><input id="f-check-num" inputmode="numeric" value="${esc(p.serialNumber || p.checkNumber || '')}"></div>
+       <div class="field"><label>شناسه صیادی (۱۶ رقم)</label><input id="f-sayad" inputmode="numeric" maxlength="16" value="${esc(p.sayadId || '')}"></div>
+@@ -1005,9 +1005,9 @@
+         </select>
+       </div>
+       <div class="field"><label>مبلغ (تومان)</label><input id="f-amount" type="text" inputmode="decimal"></div>
+-      <div class="field"><label>تاریخ پرداخت / صدور</label>${shamsiDateInputHTML('f-date', todayISO())}</div>
++      <div class="field"><label>تاریخ پرداخت / صدور</label>${shamsiDateInputHTML('f-date', todayISO(), { mode: 'calendar' })}</div>
+       <div id="check-fields" style="display:none;">
+-        <div class="field"><label>تاریخ سررسید / وصول</label>${shamsiDateInputHTML('f-due', todayISO())}</div>
++        <div class="field"><label>تاریخ سررسید / وصول</label>${shamsiDateInputHTML('f-due', todayISO(), { mode: 'calendar' })}</div>
+         <div class="field"><label>شماره سری</label><input id="f-check-series"></div>
+         <div class="field"><label>شماره سریال</label><input id="f-check-num" inputmode="numeric"></div>
+         <div class="field"><label>شناسه صیادی (۱۶ رقم)</label><input id="f-sayad" inputmode="numeric" maxlength="16"></div>
+--- a/css/visual-grammar-pages.css
++++ b/css/visual-grammar-pages.css
+@@ -1215,6 +1215,12 @@
+ html .inv-sheet-v2 .inv-payment-backdrop{display:block;position:fixed;inset:0;z-index:79;background:rgba(0,0,0,.42);}
+ html .inv-sheet-v2 .inv-payment-panel{position:fixed;left:0;right:0;bottom:0;transform:translateY(0);width:100%;max-width:none;max-height:min(82vh,calc(100dvh - env(safe-area-inset-top,0px) - 12px));overflow:auto;margin:0;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px));border-radius:24px 24px 0 0;background:var(--vg-color-surface);box-shadow:0 -12px 40px rgba(0,0,0,.16);border:0;z-index:80;animation:invPaymentSheetIn .24s cubic-bezier(.2,.8,.2,1);}
+ html .inv-sheet-v2 .inv-payment-grabber{width:36px;height:5px;border-radius:999px;background:var(--vg-color-text-muted);opacity:.38;margin:0 auto 16px;flex:none;}
++html .inv-sheet-v2 .inv-payment-panel .shamsi-date{display:block;position:relative;width:100%;min-height:46px;margin:0 0 12px;}
++html .inv-sheet-v2 .inv-payment-panel input.shamsi-date-field{display:flex;width:100%;height:auto;min-height:46px;box-sizing:border-box;align-items:center;padding:11px 13px;border:1px solid var(--vg-color-border);border-radius:14px;background:var(--vg-color-surface-soft);color:var(--vg-color-text);font:inherit;font-size:16px;text-align:right;cursor:pointer;-webkit-appearance:none;appearance:none;}
++html .inv-sheet-v2 .inv-payment-panel input.shamsi-date-field:focus-visible{outline:0;border-color:var(--vg-color-primary);box-shadow:0 0 0 3px var(--vg-color-primary-soft);}
++html .inv-sheet-v2 .inv-payment-panel>textarea{display:block;width:100%;min-height:76px;box-sizing:border-box;margin:0 0 12px;padding:11px 13px;border:1px solid var(--vg-color-border);border-radius:14px;background:var(--vg-color-surface-soft);color:var(--vg-color-text);font:inherit;font-size:15px;line-height:1.55;resize:vertical;}
++html .inv-sheet-v2 .inv-payment-panel>textarea:focus-visible{outline:0;border-color:var(--vg-color-primary);box-shadow:0 0 0 3px var(--vg-color-primary-soft);}
++html .inv-sheet-v2 .inv-payment-check-due{display:block;margin:10px 0 12px;}
+ html .inv-sheet-v2 .inv-check-details{display:grid;grid-template-columns:1fr;gap:6px;margin:12px 0 14px;padding-top:12px;border-top:0.5px solid var(--vg-color-divider);}
+ html .inv-sheet-v2 .inv-check-details label{font-size:12px;color:var(--vg-color-text-secondary);margin-top:5px;}
+ html .inv-sheet-v2 .inv-check-details input,html .inv-sheet-v2 .inv-check-details textarea{box-sizing:border-box;width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--vg-color-border);border-radius:10px;background:var(--vg-color-surface-soft);color:var(--vg-color-text);font:inherit;font-size:16px;}
+--- a/sw.js
++++ b/sw.js
+@@ -7,6 +7,7 @@
+  */
+ 'use strict';
+ 
++/* CHANGED: v164 -> v167 — check due-date visibility, payment-sheet date-field styling, and week-grid calendar routing for all check dates. */
+ /* CHANGED: v163 -> v164 — expanded customer/supplier check metadata, native invoice payment sheet, and bounced-check receivable reversal. */
+ /* CHANGED: v156 -> v157 — named one-off customer identity, conversion and migration workflows; existing shell assets changed, so the offline cache must refresh. No new shell paths. */
+ /* CHANGED: v56 -> v57 (More bottom sheet converted to a dedicated full-page
+@@ -88,7 +89,7 @@
+ /* CHANGED: v157 -> v158 — Hide named one-off identities below the four-valid-invoice threshold across dashboard surfaces; move legacy migration lookup into the searched one-off customer section. */
+ /* CHANGED: v159 -> v160 — Named One-Off UI/UX: potential-customer wording/badge, buyer input touch target and live identity feedback, styled legacy-history action. */
+ /* CHANGED: v161 -> v162 — route scroll-restoration fixes; router asset refresh only. */
+-const CACHE_NAME = 'baqeri-shell-v164';
++const CACHE_NAME = 'baqeri-shell-v167';
+ 
+ /* CHANGED: v117 -> v118 — Restored unified section-heading styling from the blue patch on top of the product purchase-history baseline. No prospect-evaluation UX, segment, data, schema or business-logic changes. */
+ 
+--- /dev/null
++++ b/tests/check-ui-regression/run.js
+@@ -0,0 +1,29 @@
++'use strict';
++const fs = require('fs');
++const path = require('path');
++const root = path.join(__dirname, '../..');
++const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
++const supplier = fs.readFileSync(path.join(root, 'js/views/supplier.js'), 'utf8');
++const pagesCss = fs.readFileSync(path.join(root, 'css/visual-grammar-pages.css'), 'utf8');
++const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
++let count = 0;
++function ok(condition, message) {
++  if (!condition) throw new Error('FAIL ' + message);
++  count++;
++  console.log('PASS ' + message);
++}
++
++ok(/id="check-due-wrap"\s*>\s*<label[^>]*>تاریخ وصول \/ سررسید چک/.test(app), 'invoice check due date is always rendered (not conditionally hidden)');
++ok(/shamsiDateInputHTML\('f-check-due',\s*checkDue,\s*\{\s*mode:\s*'calendar'\s*\}\)/.test(app), 'invoice check due date uses the existing week-grid calendar');
++ok(/shamsiDateInputHTML\('f-check-issue',\s*checkMeta\.issueDate,\s*\{\s*mode:\s*'calendar'\s*\}\)/.test(app), 'invoice check issue date uses the existing week-grid calendar');
++ok(/shamsiDateInputHTML\('f-check-issue',\s*todayISO\(\),\s*\{\s*mode:\s*'calendar'\s*\}\)/.test(app), 'standalone customer check issue date uses the week-grid calendar');
++ok(/shamsiDateInputHTML\('f-due',\s*todayISO\(\),\s*\{\s*mode:\s*'calendar'\s*\}\)/.test(app), 'standalone customer check due date uses the week-grid calendar');
++ok(/shamsiDateInputHTML\('f-date',\s*p\.issueDate[^\n]*mode:\s*'calendar'/.test(supplier), 'supplier check edit issue date uses the week-grid calendar');
++ok(/shamsiDateInputHTML\('f-due',\s*p\.dueDate[^\n]*mode:\s*'calendar'/.test(supplier), 'supplier check edit due date uses the week-grid calendar');
++ok(/تاریخ پرداخت \/ صدور[^\n]*shamsiDateInputHTML\('f-date',\s*todayISO\(\),\s*\{\s*mode:\s*'calendar'/.test(supplier), 'supplier check-entry issue date uses the week-grid calendar');
++ok(/تاریخ سررسید \/ وصول[^\n]*shamsiDateInputHTML\('f-due',\s*todayISO\(\),\s*\{\s*mode:\s*'calendar'/.test(supplier), 'supplier check-entry due date uses the week-grid calendar');
++ok(/\.inv-payment-panel \.shamsi-date\{[^}]*min-height:46px/.test(pagesCss), 'payment-sheet date wrapper has explicit layout styling');
++ok(/\.inv-payment-panel input\.shamsi-date-field\{[^}]*border:1px solid[^}]*background:var\(--vg-color-surface-soft\)/.test(pagesCss), 'payment-sheet date field has native input styling');
++ok(/\.inv-payment-panel>textarea\{[^}]*border:1px solid[^}]*border-radius:14px/.test(pagesCss), 'payment-sheet note fields have matching input styling');
++ok(/const CACHE_NAME = 'baqeri-shell-v167'/.test(sw), 'service-worker cache is bumped for the corrected assets');
++console.log('PASS ' + count + ' check UI regression assertions');
