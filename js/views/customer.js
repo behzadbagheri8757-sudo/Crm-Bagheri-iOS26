@@ -397,7 +397,9 @@
 
     var confirmed = [];
     if (typeof extractCustomerSignals === 'function') {
-      try { confirmed = extractCustomerSignals(cid, ctx) || []; } catch (e) { confirmed = []; }
+      try {
+        confirmed = (typeof extractPolicySignals === 'function' ? extractPolicySignals(cid, ctx) : extractCustomerSignals(cid, ctx)) || [];
+      } catch (e) { confirmed = []; }
     }
     // ACK: attach the seller's live decisions and drop the signals a decision suppresses, so
     // Focus / Story match Risk and Action. Applied to COPIES: the memoized signal objects are shared
