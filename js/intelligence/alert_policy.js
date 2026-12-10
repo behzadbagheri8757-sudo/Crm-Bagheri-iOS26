@@ -3,7 +3,10 @@
    Changelog: see CHANGELOG below. Documented exceptions: EXCEPTIONS below. */
 (function (global) {
 'use strict';
-// alert_policy_v1.2 — post-filter over engine alerts. No engine changes. NOT connected to the app.
+// alert_policy_v1.2 — post-filter over engine alerts. No engine changes.
+// Connected: signals.js (_applyAlertPolicy / _extractPolicySignals) feeds risk.js, the watch layer and views/customer.js.
+// v1.2.1: purchases are counted per DISTINCT DAY (same-day invoices merge); KEY_PRODUCT_LOST candidates of type 'opportunity' are evaluated;
+//         LOW_FREQ_CHECK rewrites the reason text and is decided per product.
 // Changes vs v1.1 (see CHANGELOG):
 //  C1 family-aware purchase counts (analysisGroupId, user-defined substitutes only)
 //  C2 1.5x-cycle gate: LINE_DROP / LINE_DROP_WATCH only
@@ -96,10 +99,18 @@ function family(ctx, productId) {
 }
 function info(ctx, productId) {
   const fam = family(ctx, productId);
-  const ps = ctx.invoices
+  const psRaw = ctx.invoices
     .map(i => { const its = (i.items||[]).filter(it => fam.has(it.productId) && it.qty > 0);
       return its.length ? { date: i.date, qty: its.reduce((s,it)=>s+it.qty,0), value: its.reduce((s,it)=>s+it.qty*(it.price||0),0) } : null; })
     .filter(Boolean);
+  // v1.2.1: several invoices on the same day are ONE purchase day.
+  const byDay = new Map();
+  for (const p of psRaw) {
+    const k = String(p.date).slice(0, 10);
+    const e = byDay.get(k) || { date: k, qty: 0, value: 0 };
+    e.qty += p.qty; e.value += p.value; byDay.set(k, e);
+  }
+  const ps = [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
   const C0 = Object.assign({}, DEFAULTS, ctx.cfg || {});
   const cyc = !C0.bulkOn ? ps : (() => { const qq = ps.map(p=>p.qty).sort((a,b)=>a-b); const mq = qq.length ? qq[Math.floor(qq.length/2)] : 0;
     return ps.filter(p => !(mq > 0 && p.qty > C0.bulkMult * mq)); })();
@@ -149,7 +160,7 @@ function applyPolicy(alerts, ctx, cfg = {}) {
   const names = ctx.products.map(p => p.name).sort((a,b)=>b.length-a.length);
   const cache = {};
   const I = name => { if (!cache[name]) cache[name] = info(ctx, ctx.products.find(x=>x.name===name).id); return cache[name]; };
-  const work = alerts.map(a => ({ ...a, _src: a, mentions: new Set(names.filter(n => a.reason.includes(n))), advisory: null, gates: [] }));
+  const work = alerts.map(a => ({ ...a, _src: a, mentions: new Set(names.filter(n => a.reason.includes(n))), advisory: null, lowFreq: new Set(), gates: [] }));
 
   for (const a of work) {
     for (const m of [...a.mentions]) {
@@ -159,7 +170,7 @@ function applyPolicy(alerts, ctx, cfg = {}) {
         const ok3 = pi.count >= 3;
         const ok2 = pi.count === 2 && pi.lastGap != null && pi.lastGap >= 14 && pi.sinceLast > 1.5 * pi.lastGap;
         if (!ok3 && !ok2) { a.mentions.delete(m); log.push(`C5 ${m} purchases=${pi.count} gap=${pi.lastGap?Math.round(pi.lastGap):'-'}d (${a.category})`); continue; }
-        if (!ok3) a.advisory = 'LOW_FREQ_CHECK';
+        if (!ok3) a.lowFreq.add(m);
         gates.push(ok3 ? `purchases=${pi.count}` : `2 purchases, gap ${Math.round(pi.lastGap)}d, overdue → بررسی`);
       } else if (pi.count < 3) { a.mentions.delete(m); log.push(`R3 ${m} family purchases=${pi.count}`); continue; }
 
@@ -192,6 +203,12 @@ function applyPolicy(alerts, ctx, cfg = {}) {
         }
       }
       a.gates.push(`${m}: ${gates.join(', ')}`);
+    }
+    // v1.2.1: LOW_FREQ_CHECK is per product. Mixed alerts keep only the >=3-purchase products.
+    if (a.lowFreq.size) {
+      const lf = [...a.mentions].filter(m => a.lowFreq.has(m));
+      if (lf.length && lf.length === a.mentions.size) a.advisory = a.advisory || 'LOW_FREQ_CHECK';
+      else for (const m of lf) { a.mentions.delete(m); log.push(`C5 ${m} 2 purchases dropped from mixed alert`); }
     }
   }
   const owner = {};
@@ -239,7 +256,7 @@ function applyPolicy(alerts, ctx, cfg = {}) {
     return out;
   }
   function apply(cid, signals, watches, env) {
-    const isRiskCand = s => s && s.type === 'risk' && s.status === 'active';
+    const isRiskCand = s => s && s.status === 'active' && (s.type === 'risk' || s.category === 'KEY_PRODUCT_LOST');
     const sigCands = (signals || []).filter(isRiskCand);
     const watchCands = watches || [];
     const all = [...sigCands.map(s => ({ category: s.category, reason: s.reason || '', _kind: 'signal', _obj: s })),
@@ -264,7 +281,9 @@ function applyPolicy(alerts, ctx, cfg = {}) {
         const removed = origNames.filter(n => !survivingNames.includes(n));
         repl = Object.assign({}, orig, { reason: rewriteReason(orig.reason, removed), _policyPruned: removed });
       }
-      if (advText) repl = Object.assign({}, repl, { reason: (repl.reason || '') + ' — ' + advText, _policyAdvisory: k.category });
+      if (k.category === 'LOW_FREQ_CHECK' && survivingNames.length) {
+        repl = Object.assign({}, orig, { reason: survivingNames.join('، ') + ': کالای کم‌تکرار (۲ روز خرید)؛ فاصله‌ی خرید از معمول بیشتر شده — بررسی کنید', _policyAdvisory: k.category });
+      } else if (advText) repl = Object.assign({}, repl, { reason: (repl.reason || '') + ' — ' + advText, _policyAdvisory: k.category });
       mapTo.set(orig, repl);
     }
     return { keepSignal, keepWatch, log: r.log };
