@@ -147,11 +147,9 @@ function applyPolicy(alerts, ctx, cfg = {}) {
   if (ctx.customerName === 'متفرقه') return { kept: [], log: ['R0 non-customer'], survivors: new Set() };
   if (ctx.invoices.length < 4) return { kept: [], log: ['R1 history<4'], survivors: new Set() };
   const names = ctx.products.map(p => p.name).sort((a,b)=>b.length-a.length);
-  const norm = value => typeof normalizePersianSearchText === 'function'
-    ? normalizePersianSearchText(value) : String(value == null ? '' : value).toLowerCase();
   const cache = {};
-  const I = name => { if (!cache[name]) cache[name] = info(ctx, ctx.products.find(x=>norm(x.name)===norm(name)).id); return cache[name]; };
-  const work = alerts.map(a => ({ ...a, _src: a, mentions: new Set(names.filter(n => norm(a.reason).includes(norm(n)))), advisory: null, gates: [] }));
+  const I = name => { if (!cache[name]) cache[name] = info(ctx, ctx.products.find(x=>x.name===name).id); return cache[name]; };
+  const work = alerts.map(a => ({ ...a, _src: a, mentions: new Set(names.filter(n => a.reason.includes(n))), advisory: null, gates: [] }));
 
   for (const a of work) {
     for (const m of [...a.mentions]) {
@@ -257,7 +255,7 @@ function applyPolicy(alerts, ctx, cfg = {}) {
       const orig = item._obj;
       const mapTo = item._kind === 'signal' ? keepSignal : keepWatch;
       if (mapTo.has(orig)) continue;
-      const origNames = names.filter(n => norm(orig.reason || '').includes(norm(n)));
+      const origNames = names.filter(n => (orig.reason || '').includes(n));
       const survivingNames = (k.products || []);
       let repl = orig;
       const ADV = { PAUSE_CHECK: 'مکث یا برگشت از مکث — بررسی کنید', DELAY_CHECK: 'تأخیر خرید — بررسی کنید', LOW_FREQ_CHECK: 'کالای کم‌تکرار — بررسی کنید', VALUE_CHECK: 'کاهش ارزش خرید — بررسی کنید', STOP_CHECK: 'توقف احتمالی — بررسی کنید', EXCEPTION_CHECK: 'استثنای مستند — بررسی کنید' };
