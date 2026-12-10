@@ -1168,7 +1168,7 @@
     return {
       products: (typeof data !== 'undefined' && data && data.products) ? data.products : [],
       invoices: invs,
-      today: (typeof todayISO === 'function') ? todayISO() : new Date().toISOString().slice(0, 10),
+      today: _sigToday(ctx),
       customerName: cust ? cust.name : ''
     };
   }
@@ -1184,6 +1184,26 @@
     if (!r.keepWatch) return raw;
     return raw.filter(function (w) { return r.keepWatch.has(w); }).map(function (w) { return r.keepWatch.get(w); });
   }
+  // One entry point for every consumer that shows Confirmed signals: policy-approved, reason rewritten,
+  // KEY_PRODUCT_LOST included even when reclassified to 'opportunity'. Fail-open on policy error.
+  function _extractPolicySignals(cid, ctx) {
+    function run() {
+      var raw = (typeof extractCustomerSignals === 'function') ? (extractCustomerSignals(cid, ctx) || []) : [];
+      var watches = _extractWatchObservationsRaw(cid, undefined, ctx) || [];
+      var r = _applyAlertPolicy(cid, raw, watches, ctx);
+      if (!r.keepSignal) return raw;
+      var out = [];
+      raw.forEach(function (s) {
+        var cand = s && s.status === 'active' && (s.type === 'risk' || s.category === 'KEY_PRODUCT_LOST');
+        if (!cand) { out.push(s); return; }
+        if (r.keepSignal.has(s)) out.push(r.keepSignal.get(s));
+      });
+      return out;
+    }
+    if (ctx && typeof ctx.memo === 'function') return ctx.memo('policySignals', cid, run);
+    return run();
+  }
+  global.extractPolicySignals = _extractPolicySignals;
   global.extractWatchObservations = extractWatchObservations;
   global._extractWatchObservationsRaw = _extractWatchObservationsRaw;
   global._applyAlertPolicy = _applyAlertPolicy;
