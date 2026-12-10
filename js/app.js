@@ -3490,12 +3490,12 @@ function openInvoiceForm(cid, editInv, opts){
           <div class="inv-section inv-customer-section">
             <h2 class="inv-section-title">مشخصات مشتری</h2>
             ${formCustomerSectionHtml(cid,'invoice')}
-            <div class="inv-customer-context">
+            ${cust ? `<div class="inv-customer-context">
               <div class="inv-customer-info">
                 <div class="inv-customer-name">${custDisplay}</div>
-                ${cust&&cust.phone?`<div class="inv-customer-meta">${esc(cust.phone)}</div>`:''}
+                ${cust.phone?`<div class="inv-customer-meta">${esc(cust.phone)}</div>`:''}
               </div>
-            </div>
+            </div>` : ''}
           </div>
 
           <div class="inv-section inv-items-section">
