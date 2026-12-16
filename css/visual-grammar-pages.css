@@ -1405,3 +1405,8 @@ html .inv-sheet-v2 button.inv-header-btn{font-weight:400;}
 .sheet.form-sheet .visit-hdr-name:empty{display:none;}
 .sheet.form-sheet .visit-back-marker{display:none;}
 
+
+
+/* Detent gesture ownership: JS arbitrates vertical sheet drags vs. body scrolling. */
+.ds-sheet{touch-action:pan-x;overscroll-behavior:none;}
+.ds-sheet .ds-body,.ds-sheet .ds-head,.ds-sheet .ds-handle-zone{touch-action:pan-x;overscroll-behavior:none;}
