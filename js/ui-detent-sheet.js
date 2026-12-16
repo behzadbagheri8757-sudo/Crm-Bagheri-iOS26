@@ -156,53 +156,112 @@
     return best;
   }
 
-  /* ---------- درگ (فقط از دستگیره) ---------- */
-  function onHandleDown(e) {
+  /* ---------- gesture شیت: کشیدن از هر نقطه، با اولویت اسکرول محتوا ---------- */
+  var DRAG_SLOP = 8;
+
+  function bodyCanScroll() {
+    return !!(S.bodyEl && S.bodyEl.scrollHeight > S.bodyEl.clientHeight + 1);
+  }
+
+  function onSheetDown(e) {
     if (S.state !== 'open') return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    S.drag = { id: e.pointerId, startY: e.clientY, startOff: S.offset,
-               lastY: e.clientY, lastT: e.timeStamp, vel: 0, moved: false, from: S.detent };
-    try { S.handleZone.setPointerCapture(e.pointerId); } catch (_) {}
-    S.sheet.classList.add('is-dragging');
+    if (S.drag) return;
+    var target = e.target;
+    S.drag = {
+      id: e.pointerId,
+      startX: e.clientX, startY: e.clientY,
+      startOff: S.offset, lastY: e.clientY, lastT: e.timeStamp, vel: 0,
+      moved: false, mode: 'pending', from: S.detent,
+      startScroll: S.bodyEl ? S.bodyEl.scrollTop : 0,
+      scrollable: bodyCanScroll(),
+      inBody: !!(target && S.bodyEl && S.bodyEl.contains(target)),
+      onHandle: !!(target && target.closest && target.closest('.ds-handle-zone'))
+    };
   }
 
-  function onHandleMove(e) {
+  function onSheetMove(e) {
     var d = S.drag;
     if (!d || e.pointerId !== d.id) return;
+    var dx = e.clientX - d.startX;
     var dy = e.clientY - d.startY;
-    if (Math.abs(dy) > TAP_SLOP) d.moved = true;
-    var g = geometry();
-    var y = d.startOff + dy;
-    if (y < g.expanded) y = g.expanded + (y - g.expanded) * 0.2;
-    if (y > g.closed) y = g.closed;
-    setOffset(y, false);
-    revealBody(y);
+
+    if (d.mode === 'pending') {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < DRAG_SLOP) return;
+      if (Math.abs(dx) >= Math.abs(dy)) { d.mode = 'horizontal'; return; }
+      d.moved = true;
+
+      /* در expanded، ژست رو به بالا فقط اسکرول است؛
+         ژست رو به پایین نیز تا وقتی محتوا از بالا فاصله دارد فقط اسکرول می‌کند. */
+      if (d.from === 'expanded' && d.inBody && d.scrollable &&
+          (dy < 0 || d.startScroll > 0)) {
+        d.mode = 'scroll';
+      } else {
+        d.mode = 'sheet';
+        S.sheet.classList.add('is-dragging');
+        try { S.sheet.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+    }
+
+    if (d.mode === 'horizontal') return;
+
     var dt = e.timeStamp - d.lastT;
     if (dt > 0) d.vel = (e.clientY - d.lastY) / dt;
-    d.lastY = e.clientY; d.lastT = e.timeStamp;
+    d.lastY = e.clientY;
+    d.lastT = e.timeStamp;
+
+    if (d.mode === 'scroll') {
+      if (S.bodyEl) S.bodyEl.scrollTop = Math.max(0, d.startScroll - dy);
+      /* اگر همان حرکت رو به پایین به ابتدای محتوا برسد، ادامه‌ی حرکت به شیت منتقل می‌شود. */
+      if (dy > 0 && d.startScroll > 0 && S.bodyEl && S.bodyEl.scrollTop <= 0) {
+        d.mode = 'sheet';
+        d.startY += d.startScroll;
+        d.startOff = S.offset;
+        S.sheet.classList.add('is-dragging');
+        try { S.sheet.setPointerCapture(e.pointerId); } catch (_) {}
+        dy = e.clientY - d.startY;
+      } else {
+        return;
+      }
+    }
+
+    if (d.mode === 'sheet') {
+      var g = geometry();
+      var y = d.startOff + dy;
+      if (y < g.expanded) y = g.expanded + (y - g.expanded) * 0.2;
+      if (y > g.closed) y = g.closed;
+      setOffset(y, false);
+      revealBody(y);
+    }
   }
 
-  function onHandleUp(e) {
+  function onSheetUp(e) {
+    var d = S.drag;
+    if (!d || e.pointerId !== d.id) return;
+    S.drag = null;
+    if (d.mode === 'sheet') {
+      S.sheet.classList.remove('is-dragging');
+      try { S.sheet.releasePointerCapture(e.pointerId); } catch (_) {}
+      var target;
+      if (d.vel > FLICK_VELOCITY) target = d.from === 'expanded' ? 'compact' : 'closed';
+      else if (d.vel < -FLICK_VELOCITY) target = 'expanded';
+      else target = nearest(S.offset, geometry());
+      if (target === 'closed') close('drag');
+      else setDetent(target, true);
+      return;
+    }
+    /* رفتار قبلی دستگیره: تپ بدون حرکت، detent را عوض می‌کند.
+       تپ سایر نقاط و کنترل‌ها دست‌نخورده می‌ماند. */
+    if (!d.moved && d.onHandle) toggleDetent();
+  }
+
+  function onSheetCancel(e) {
     var d = S.drag;
     if (!d || e.pointerId !== d.id) return;
     S.drag = null;
     S.sheet.classList.remove('is-dragging');
-    try { S.handleZone.releasePointerCapture(e.pointerId); } catch (_) {}
-    if (!d.moved) { toggleDetent(); return; }
-    var target;
-    if (d.vel > FLICK_VELOCITY) target = d.from === 'expanded' ? 'compact' : 'closed';
-    else if (d.vel < -FLICK_VELOCITY) target = 'expanded';
-    else target = nearest(S.offset, geometry());
-    if (target === 'closed') close('drag');
-    else setDetent(target, true);
-  }
-
-  function onHandleCancel(e) {
-    var d = S.drag;
-    if (!d || e.pointerId !== d.id) return;
-    S.drag = null;
-    S.sheet.classList.remove('is-dragging');
-    setDetent(S.detent, true);
+    try { S.sheet.releasePointerCapture(e.pointerId); } catch (_) {}
+    if (d.mode === 'sheet') setDetent(d.from, true);
   }
 
   /* ---------- کیبورد: فقط وقتی فوکوس داخل شیت است ---------- */
@@ -271,10 +330,10 @@
     ['touchstart', 'touchmove'].forEach(function (t) {
       root.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true });
     });
-    S.handleZone.addEventListener('pointerdown', onHandleDown);
-    S.handleZone.addEventListener('pointermove', onHandleMove);
-    S.handleZone.addEventListener('pointerup', onHandleUp);
-    S.handleZone.addEventListener('pointercancel', onHandleCancel);
+    S.sheet.addEventListener('pointerdown', onSheetDown);
+    S.sheet.addEventListener('pointermove', onSheetMove);
+    S.sheet.addEventListener('pointerup', onSheetUp);
+    S.sheet.addEventListener('pointercancel', onSheetCancel);
     S.sizeBtn.addEventListener('click', toggleDetent);
     S.closeBtn.addEventListener('click', function () { close('button'); });
 
