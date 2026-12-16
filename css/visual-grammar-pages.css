@@ -1241,20 +1241,25 @@ html .vp-qty-input{width:56px;height:30px;border:0;border-radius:8px;background:
 html .vp-qty-input:focus{outline:2px solid var(--vg-color-primary);outline-offset:0;}
 
 /* ===== DetentSheet (v186) — غیرمودال؛ ریشه #detentRoot؛ js/ui-detent-sheet.js ===== */
-.ds-root{position:fixed;top:0;left:0;right:0;bottom:0;z-index:60;pointer-events:none;--qv-box-radius:14px;}
+.ds-root{position:fixed;top:0;left:0;right:0;bottom:0;z-index:60;pointer-events:none;--qv-box-radius:14px;--ds-p:0;--ds-side:calc((1 - var(--ds-p)) * 10px);--ds-gap-b:calc((1 - var(--ds-p)) * (12px + env(safe-area-inset-bottom,0px)));--ds-r-top:calc(22px + (1 - var(--ds-p)) * 8px);--ds-r-bot:calc((1 - var(--ds-p)) * 30px);}
 /* تنها لایه‌ی تیره/بلور این ریشه. pointer-events:none تا ردیف‌های پشت قابل تپ بمانند. */
 .ds-scrim{position:absolute;inset:0;background:rgba(11,31,58,.5);-webkit-backdrop-filter:none;backdrop-filter:none;opacity:0;pointer-events:none;transition:opacity 320ms cubic-bezier(.32,.72,0,1);}
 .ds-root.is-shown .ds-scrim{opacity:1;}
 .ds-root.is-closed{visibility:hidden;}
-.ds-sheet{position:absolute;inset-inline:0;bottom:0;height:90vh;height:90dvh;box-sizing:border-box;
+.ds-sheet{position:absolute;left:var(--ds-side);right:var(--ds-side);bottom:var(--ds-gap-b);isolation:isolate;height:90vh;height:90dvh;box-sizing:border-box;
   display:flex;flex-direction:column;pointer-events:auto;overflow:hidden;
-  background:var(--vg-glass-sheen),var(--vg-glass-tint);backdrop-filter:var(--vg-glass-blur);-webkit-backdrop-filter:var(--vg-glass-blur);color:var(--vg-color-text);border-radius:20px 20px 0 0;
+  background:var(--vg-glass-sheen),var(--vg-glass-tint);backdrop-filter:var(--vg-glass-blur);-webkit-backdrop-filter:var(--vg-glass-blur);color:var(--vg-color-text);border-radius:var(--ds-r-top) var(--ds-r-top) var(--ds-r-bot) var(--ds-r-bot);
   box-shadow:0 -8px 30px rgba(0,0,0,.14);
   transform:translate3d(0,100%,0);will-change:transform;}
-.ds-sheet.is-animating{transition:transform 320ms cubic-bezier(.32,.72,0,1);}
+.ds-sheet.is-animating{transition:transform 320ms cubic-bezier(.32,.72,0,1),left 320ms cubic-bezier(.32,.72,0,1),right 320ms cubic-bezier(.32,.72,0,1),bottom 320ms cubic-bezier(.32,.72,0,1),border-radius 320ms cubic-bezier(.32,.72,0,1);}
+/* سطح کامل کمی مات‌تر: یک لایه‌ی opacity پشت محتوا (بدون تغییر رنگ شیشه) */
+.ds-sheet::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--vg-color-surface);opacity:calc(var(--ds-p) * .35);pointer-events:none;}
+.ds-root.is-animating .ds-sheet::before{transition:opacity 320ms cubic-bezier(.32,.72,0,1);}
 .ds-sheet.is-dragging,.ds-sheet.is-dragging .ds-frame,.ds-sheet.is-dragging .ds-body{transition:none;}
 /* فوتر: پین‌شده به لبه‌ی پایین ریشه، خواهر شیت (نه داخل قاب). ورود/خروج با transform + opacity. */
 .ds-root.is-shown .ds-actions{transform:translate3d(0,0,0);opacity:1;visibility:visible;pointer-events:auto;transition:transform 320ms cubic-bezier(.32,.72,0,1),opacity 200ms ease,visibility 0s;}
+.ds-root.is-animating.is-shown .ds-actions{transition:transform 320ms cubic-bezier(.32,.72,0,1),opacity 200ms ease,visibility 0s,left 320ms cubic-bezier(.32,.72,0,1),right 320ms cubic-bezier(.32,.72,0,1),bottom 320ms cubic-bezier(.32,.72,0,1),padding-bottom 320ms cubic-bezier(.32,.72,0,1),border-radius 320ms cubic-bezier(.32,.72,0,1);}
+.ds-root.is-animating:not(.is-shown) .ds-actions{transition:transform 320ms cubic-bezier(.32,.72,0,1),opacity 200ms ease,visibility 0s linear 320ms,left 320ms cubic-bezier(.32,.72,0,1),right 320ms cubic-bezier(.32,.72,0,1),bottom 320ms cubic-bezier(.32,.72,0,1),padding-bottom 320ms cubic-bezier(.32,.72,0,1),border-radius 320ms cubic-bezier(.32,.72,0,1);}
 /* قاب: ارتفاعش inline و برابر ارتفاع دیدنی است (H − offset) */
 .ds-frame{height:100%;display:flex;flex-direction:column;box-sizing:border-box;min-height:0;}
 body.ds-open .bottom-nav,
@@ -1319,11 +1324,11 @@ html[data-theme="dark"] .ds-handle{background:rgba(235,235,245,.36);}
 .ds-more{display:block;width:100%;min-height:44px;margin-top:6px;border:0;background:transparent;cursor:pointer;
   font-family:inherit;font-size:13px;font-weight:600;color:var(--vg-color-primary);}
 
-.ds-actions{position:absolute;inset-inline:0;bottom:0;z-index:2;touch-action:none;transform:translate3d(0,100%,0);opacity:0;visibility:hidden;pointer-events:none;transition:transform 320ms cubic-bezier(.32,.72,0,1),opacity 200ms ease,visibility 0s linear 320ms;display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;
-  padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));box-sizing:border-box;
-  background:var(--vg-glass-sheen),var(--vg-glass-tint);border-top:.5px solid var(--vg-color-divider);}
+.ds-actions{position:absolute;left:var(--ds-side);right:var(--ds-side);bottom:var(--ds-gap-b);z-index:2;touch-action:none;transform:translate3d(0,100%,0);opacity:0;visibility:hidden;pointer-events:none;transition:transform 320ms cubic-bezier(.32,.72,0,1),opacity 200ms ease,visibility 0s linear 320ms;display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;
+  padding:10px 16px calc(10px + var(--ds-p) * env(safe-area-inset-bottom,0px));box-sizing:border-box;
+  background:none;}
 .ds-actions::before{content:"";position:absolute;inset-inline:0;top:-18px;height:18px;pointer-events:none;
-  background:linear-gradient(to top,var(--vg-glass-tint),transparent);}
+  background:linear-gradient(to top,var(--vg-glass-tint),transparent);opacity:var(--ds-p);}
 .ds-act{min-height:44px;padding-inline:6px;font-size:13px;white-space:normal;}
 .ds-act.secondary{background:var(--vg-color-surface);color:var(--vg-color-text);
   border:1px solid var(--vg-color-divider);}
