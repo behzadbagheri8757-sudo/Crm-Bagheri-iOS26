@@ -39,32 +39,127 @@
 
   function quickActionsHtml() {
     const gameShortcut = '<a class="section-action" href="#/game">بازی فروش ←</a>';
-  function qaIco(name) { return dashboardIcon(name, 20); }
-
-  return '<div class="dashboard-block dash-quick-actions-block">' +
-      '<div class="dashboard-block-head"><div class="dash-section-label"><span class="dash-section-ico" aria-hidden="true">' + dashboardIcon('quick',20) + '</span><span>اقدام سریع</span></div>' + gameShortcut + '</div>' +
-      '<div class="dash-quick-actions dash-qa-bar">' +
-        '<button type="button" class="dash-qa-btn" data-qa="invoice"><span class="dash-qa-ico" aria-hidden="true">' + qaIco('invoice') + '</span><span class="dash-qa-label">فاکتور جدید</span></button>' +
-        '<button type="button" class="dash-qa-btn" data-qa="payment"><span class="dash-qa-ico" aria-hidden="true">' + qaIco('card') + '</span><span class="dash-qa-label">ثبت دریافت</span></button>' +
-        '<button type="button" class="dash-qa-btn" data-qa="visit"><span class="dash-qa-ico" aria-hidden="true">' + qaIco('visit') + '</span><span class="dash-qa-label">ثبت ویزیت</span></button>' +
-        '<a class="dash-qa-btn" href="#/evaluation"><span class="dash-qa-ico" aria-hidden="true">' + qaIco('shop') + '</span><span class="dash-qa-label">ارزیابی مغازه</span></a>' +
+    function qaIco(name) {
+      const paths = {
+        invoice: '<path d="M7 3.75h7l4 4v12.5H7z"/><path d="M14 3.75v4h4M9.5 12h6M9.5 15.5h6"/>',
+        visit: '<path d="M19 10.1c0 5.1-7 10.1-7 10.1S5 15.2 5 10.1a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/>',
+        card: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M3.8 9.5h16.4M7 14h4"/>',
+        shop: '<path d="M4 10.5V20h16v-9.5M3.5 10.5l2-6h13l2 6"/><path d="M3.5 10.5a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 2 0M9 20v-5h6v5"/>'
+      };
+      return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (paths[name] || '') + '</svg>';
+    }
+    return '<div class="dashboard-block dash-quick-actions-block">' +
+      '<div class="dashboard-block-head dash-quick-actions-head">' + gameShortcut + '</div>' +
+    '</div>' +
+    '<div class="dash-quick-actions-dock" aria-label="اقدامات سریع">' +
+      '<div class="dash-qa-overlay" aria-hidden="true"></div>' +
+      '<div class="dash-glass-capsule" data-open="false">' +
+        '<button type="button" class="dash-glass-trigger" aria-label="اقدام سریع" aria-haspopup="menu" aria-expanded="false" aria-controls="dash-glass-actions">' +
+          '<span class="dash-glass-trigger-ico dash-glass-trigger-ico-bolt" aria-hidden="true"><svg viewBox="0 0 24 24" width="23" height="23" fill="none"><path d="M13.2 2.8 5.8 13h5.1l-.7 8.2L18.2 10h-5.1l.1-7.2Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
+          '<span class="dash-glass-trigger-ico dash-glass-trigger-ico-close" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="m6.5 6.5 11 11m0-11-11 11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
+          '<span class="dash-glass-trigger-label">اقدام سریع</span>' +
+        '</button>' +
+        '<div class="dash-glass-actions" id="dash-glass-actions" role="menu" aria-hidden="true">' +
+          '<button type="button" class="dash-glass-action" role="menuitem" data-qa="invoice" aria-label="فاکتور" title="فاکتور" tabindex="-1"><span class="dash-glass-action-ico" aria-hidden="true">' + qaIco('invoice') + '</span><span class="dash-glass-action-label">فاکتور</span></button>' +
+          '<button type="button" class="dash-glass-action" role="menuitem" data-qa="visit" aria-label="ویزیت" title="ویزیت" tabindex="-1"><span class="dash-glass-action-ico" aria-hidden="true">' + qaIco('visit') + '</span><span class="dash-glass-action-label">ویزیت</span></button>' +
+          '<button type="button" class="dash-glass-action" role="menuitem" data-qa="payment" aria-label="پرداخت" title="پرداخت" tabindex="-1"><span class="dash-glass-action-ico" aria-hidden="true">' + qaIco('card') + '</span><span class="dash-glass-action-label">پرداخت</span></button>' +
+          '<a class="dash-glass-action" data-qa="evaluation" role="menuitem" href="#/evaluation" aria-label="ارزیابی مغازه" title="ارزیابی مغازه" tabindex="-1"><span class="dash-glass-action-ico" aria-hidden="true">' + qaIco('shop') + '</span><span class="dash-glass-action-label">ارزیابی مغازه</span></a>' +
+        '</div>' +
       '</div>' +
     '</div>';
   }
 
   function bindQuickActions(root) {
-    const wrap = root.querySelector('.dash-quick-actions');
-    if (!wrap) return;
-    wrap.addEventListener('click', function (e) {
+    const capsule = root.querySelector('.dash-glass-capsule');
+    if (!capsule) return;
+    const trigger = capsule.querySelector('.dash-glass-trigger');
+    const actions = capsule.querySelector('.dash-glass-actions');
+    if (global.__dashGlassCapsuleCleanup) global.__dashGlassCapsuleCleanup();
+
+    /* Dim overlay lives on <body>, not inside the dock, so no transformed ancestor
+       can clip it. Its bottom edge stops at the tab bar, so the bar is never dimmed. */
+    const overlay = root.querySelector('.dash-qa-overlay');
+    if (!overlay) return;
+
+    function haptic() {
+      try { if (typeof navigator.vibrate === 'function') navigator.vibrate(10); } catch (_e) {}
+    }
+
+    /* States: closed (+ optional .is-collapsed) ↔ data-open="true" (menu).
+       The menu is the same element morphing via CSS; this function only flips state. */
+    function setOpen(open, restoreFocus) {
+      const wasOpen = capsule.getAttribute('data-open') === 'true';
+      if (wasOpen === open) return;
+      capsule.setAttribute('data-open', open ? 'true' : 'false');
+      if (open) haptic();
+      trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+      trigger.setAttribute('aria-label', open ? 'بستن اقدام سریع' : 'اقدام سریع');
+      actions.setAttribute('aria-hidden', open ? 'false' : 'true');
+      actions.querySelectorAll('[role="menuitem"]').forEach(function (item) {
+        item.setAttribute('tabindex', open ? '0' : '-1');
+      });
+      overlay.classList.toggle('is-visible', open);
+      document.documentElement.classList.toggle('qa-menu-open', open);
+      if (!open && restoreFocus) trigger.focus();
+    }
+
+    /* Collapse on scroll: passive listener, one rAF per frame. Accumulates same-direction
+       movement and collapses after 8px of downward travel (past the top 24px),
+       expands after 8px of upward travel. */
+    let lastY = 0, acc = 0, framePending = false;
+    function applyScrollState() {
+      framePending = false;
+      const y = Math.max(0, global.scrollY || global.pageYOffset || 0);
+      const dy = y - lastY;
+      lastY = y;
+      acc = ((acc >= 0 && dy >= 0) || (acc <= 0 && dy <= 0)) ? acc + dy : dy;
+      if (acc > 8 && y > 24) capsule.classList.add('is-collapsed');
+      else if (acc < -8) capsule.classList.remove('is-collapsed');
+    }
+    function onScroll() {
+      /* While the menu is open the page is not closed by scrolling: a tiny drift during a
+         tap must not dismiss the menu before the item is activated. */
+      if (!framePending) { framePending = true; global.requestAnimationFrame(applyScrollState); }
+    }
+
+    function onDocumentClick(e) {
+      if (capsule.getAttribute('data-open') === 'true' && !capsule.contains(e.target)) setOpen(false, false);
+    }
+    function onKeyDown(e) {
+      if (e.key === 'Escape' && capsule.getAttribute('data-open') === 'true') {
+        e.preventDefault(); setOpen(false, true);
+      }
+    }
+
+    trigger.addEventListener('click', function () {
+      setOpen(capsule.getAttribute('data-open') !== 'true', false);
+    });
+    overlay.addEventListener('click', function () { setOpen(false, false); });
+    /* iOS ignores overflow:hidden for touch scrolling on some versions: stop the drag itself. */
+    overlay.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+    capsule.addEventListener('click', function (e) {
       const btn = e.target.closest('[data-qa]');
       if (!btn) return;
       const kind = btn.getAttribute('data-qa');
       if (kind === 'invoice') quickActionPickCustomer('فاکتور جدید', function () { if (typeof openAddInvoice === 'function') openAddInvoice(); });
       else if (kind === 'payment') quickActionPickCustomer('ثبت دریافت', function () { if (typeof openAddTransaction === 'function') openAddTransaction(); });
       else if (kind === 'visit') quickActionPickCustomer('ثبت ویزیت', function () { if (typeof openAddVisit === 'function') openAddVisit(); });
+      if (kind !== 'evaluation') haptic();
+      setOpen(false, false);
     });
-  }
+    document.addEventListener('click', onDocumentClick, true);
+    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    if (window.visualViewport) window.visualViewport.addEventListener('scroll', onScroll, { passive: true });
 
+    global.__dashGlassCapsuleCleanup = function () {
+      document.removeEventListener('click', onDocumentClick, true);
+      document.documentElement.classList.remove('qa-menu-open');
+      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', onScroll);
+      if (window.visualViewport) window.visualViewport.removeEventListener('scroll', onScroll);
+    };
+  }
 
   /* «کارهای پیشنهادی امروز» — pure UI read of the existing Action Engine.
      No decision logic here: sorting, urgency, action text and reason all
