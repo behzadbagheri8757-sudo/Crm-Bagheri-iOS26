@@ -88,8 +88,13 @@
 
   function setOffset(y, animate) {
     S.offset = y;
-    S.sheet.classList.toggle('is-animating', !!animate && !reduceMotion);
+    var moving = !!animate && !reduceMotion;
+    S.sheet.classList.toggle('is-animating', moving);
+    S.root.classList.toggle('is-animating', moving);
     S.sheet.style.transform = 'translate3d(0,' + y.toFixed(1) + 'px,0)';
+    var span = geometry().compact || 1;
+    var p = Math.min(1, Math.max(0, 1 - y / span));   // 0 = compact, 1 = full
+    S.root.style.setProperty('--ds-p', p.toFixed(4));
   }
 
   function revealBody(y) {
@@ -128,6 +133,8 @@
     var cap = Math.floor(vh * COMPACT_CAP);
     S.head.style.maxHeight = '';
     S.head.style.overflow = '';
+    var prevP = S.root.style.getPropertyValue('--ds-p') || '0';
+    S.root.style.setProperty('--ds-p', '0');   // compact footer padding (no safe-area term) is what gets measured
     var hz = S.handleZone.offsetHeight, ac = S.actionsEl.offsetHeight;
     var natural = hz + S.head.offsetHeight + ac;
     if (natural > cap) {
@@ -135,6 +142,7 @@
       S.head.style.overflow = 'hidden';
       natural = cap;
     }
+    S.root.style.setProperty('--ds-p', prevP);
     S.compactPx = natural;
     document.body.style.setProperty('--ds-foot-h', ac + 'px');
   }
@@ -236,13 +244,13 @@
       '<section class="ds-sheet" data-detent="compact" role="dialog" aria-modal="false" aria-label="پنجره">' +
         '<div class="ds-frame">' +
           '<div class="ds-handle-zone"><div class="ds-handle" aria-hidden="true"></div></div>' +
-          '<header class="ds-head">' +
+          '<div class="ds-head">' +
             '<div class="ds-head-main"></div>' +
             '<div class="ds-head-tools">' +
               '<button type="button" class="ds-size ds-sr" aria-expanded="false" aria-label="بزرگ‌تر یا کوچک‌تر کردن پنجره">بزرگ‌تر</button>' +
               '<button type="button" class="ds-close" aria-label="بستن">×</button>' +
             '</div>' +
-          '</header>' +
+          '</div>' +
           '<div class="ds-body"></div>' +
         '</div>' +
       '</section>' +
