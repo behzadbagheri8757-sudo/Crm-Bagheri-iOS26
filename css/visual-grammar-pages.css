@@ -472,9 +472,6 @@ details[open]>summary .rp-sum-chev{transform:rotate(90deg);}
 #main .dashboard-shell .dash-action-queue>.action-row:last-child{border-bottom:0;}
 #main .dashboard-shell .action-badge{background:var(--vg-color-neutral-soft);}
 #main .dashboard-shell .dash-activity-section{border:1px solid var(--vg-color-border);border-radius:var(--vg-radius-raised);}
-#main .dashboard-shell .dash-qa-btn{border:1px solid var(--vg-color-border);border-radius:var(--vg-radius-raised);}
-#main .dashboard-shell .dash-qa-btn:active{background:var(--vg-color-surface-soft);transform:none;opacity:.7;}
-#main .dashboard-shell .dash-qa-label{color:var(--vg-color-text-secondary);}
 #main .dashboard-shell .bp-dashboard-watch-card,
 #main .dashboard-shell .bp-dashboard-alert{border:1px solid var(--vg-color-border);border-radius:var(--vg-radius-raised);}
 #main .dashboard-shell .bp-dashboard-alert{padding-inline:16px;}
@@ -713,7 +710,6 @@ html .inv-sheet-v2 .inv-profit-summary .amount{font-size:15px;font-weight:600;fo
 #main .dashboard-shell .dashboard-block>.dash-activity,
 #main .dashboard-shell .bp-dashboard-alert,
 #main .dashboard-shell .bp-dashboard-watch-card,
-#main .dashboard-shell .dash-qa-btn,
 #main .dashboard-shell .dash-activity-section,
 .rp-card,
 .rp-hero,
@@ -1243,3 +1239,151 @@ html .vp-qty-step{width:28px;height:28px;border:0;border-radius:999px;background
 html .vp-qty-step:active{background:rgba(118,118,128,0.26);}
 html .vp-qty-input{width:56px;height:30px;border:0;border-radius:8px;background:var(--vg-color-surface-soft, #F2F2F7);color:var(--vg-color-text);font-size:14px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums;font-family:inherit;padding:0 4px;}
 html .vp-qty-input:focus{outline:2px solid var(--vg-color-primary);outline-offset:0;}
+
+/* ===== DetentSheet (v186) — غیرمودال؛ ریشه #detentRoot؛ js/ui-detent-sheet.js ===== */
+.ds-root{position:fixed;top:0;left:0;right:0;bottom:0;z-index:60;pointer-events:none;--qv-box-radius:14px;}
+/* تنها لایه‌ی تیره/بلور این ریشه. pointer-events:none تا ردیف‌های پشت قابل تپ بمانند. */
+.ds-scrim{position:absolute;inset:0;background:rgba(0,0,0,.25);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity 320ms cubic-bezier(.32,.72,0,1);}
+.ds-root.is-shown .ds-scrim{opacity:1;}
+.ds-root.is-closed{visibility:hidden;}
+.ds-sheet{position:absolute;inset-inline:0;bottom:0;height:90vh;height:90dvh;box-sizing:border-box;
+  display:flex;flex-direction:column;pointer-events:auto;overflow:hidden;
+  background:var(--vg-color-surface);color:var(--vg-color-text);border-radius:20px 20px 0 0;
+  box-shadow:0 -8px 30px rgba(0,0,0,.14);
+  transform:translate3d(0,100%,0);will-change:transform;}
+.ds-sheet.is-animating{transition:transform 320ms cubic-bezier(.32,.72,0,1);}
+.ds-sheet.is-dragging,.ds-sheet.is-dragging .ds-frame,.ds-sheet.is-dragging .ds-body{transition:none;}
+/* فوتر: پین‌شده به لبه‌ی پایین ریشه، خواهر شیت (نه داخل قاب). ورود/خروج با transform + opacity. */
+.ds-root.is-shown .ds-actions{transform:translate3d(0,0,0);opacity:1;visibility:visible;pointer-events:auto;transition:transform 320ms cubic-bezier(.32,.72,0,1),opacity 200ms ease,visibility 0s;}
+/* قاب: ارتفاعش inline و برابر ارتفاع دیدنی است (H − offset) */
+.ds-frame{height:100%;display:flex;flex-direction:column;box-sizing:border-box;min-height:0;}
+body.ds-open .bottom-nav,
+body.ds-open .fab{opacity:0;pointer-events:none;}
+/* فضای پایین لیست‌ها، تا آخرین ردیف بالای شیت دیده شود */
+/* صفحه‌ی پشت قفل است (js: lockPage) */
+body.ds-open{overscroll-behavior:none;}
+
+.ds-handle-zone{flex:none;height:44px;display:flex;align-items:center;justify-content:center;
+  touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab;}
+.ds-handle{width:40px;height:5px;border-radius:3px;background:rgba(60,60,67,.32);pointer-events:none;}
+html[data-theme="dark"] .ds-handle{background:rgba(235,235,245,.36);}
+
+.ds-head{flex:none;display:flex;align-items:flex-start;gap:10px;padding:0 16px 10px;box-sizing:border-box;touch-action:none;}
+.ds-head-main{flex:1;min-width:0;}
+.ds-head-tools{flex:none;display:flex;align-items:center;gap:4px;margin-top:-8px;}
+.ds-title{margin:0;font-size:16px;font-weight:600;line-height:1.4;color:var(--vg-color-text);
+  overflow-wrap:anywhere;word-break:break-word;outline:none;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
+.ds-title:focus{outline:none;}
+.ds-title:focus-visible{box-shadow:0 0 0 3px var(--vg-color-primary-soft);border-radius:6px;}
+.ds-sheet.ds-no-ring .ds-title:focus-visible{box-shadow:none;}
+.ds-meta{margin-top:2px;font-size:12px;line-height:1.6;color:var(--vg-color-text-muted);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ds-status-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;height:52px;margin-top:8px;}
+.ds-status-row>div:first-child{display:flex;flex-direction:column;justify-content:center;min-width:0;height:52px;}
+.ds-status-row .ds-chip{height:28px;box-sizing:border-box;padding-block:0;justify-self:end;}
+.ds-balance{font-size:24px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--vg-color-text);}
+.ds-balance.is-debt{color:var(--vg-color-danger);}
+.ds-balance small{font-size:13px;font-weight:600;margin-inline-start:4px;}
+.ds-balance-label{font-size:12px;font-weight:600;color:var(--vg-color-text-muted);}
+.ds-chip{display:inline-flex;align-items:center;gap:6px;flex:none;padding:4px 10px;border-radius:999px;
+  font-size:12px;font-weight:600;background:var(--vg-color-surface-soft);color:var(--vg-color-text-muted);}
+.ds-chip::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;}
+.ds-chip.is-danger{background:var(--vg-color-danger-soft);color:var(--vg-color-danger);}
+.ds-chip.is-warning{background:var(--vg-color-warning-soft);color:var(--vg-color-warning);}
+.ds-chip.is-success{color:var(--vg-color-success);}
+.ds-last{margin-top:6px;font-size:12px;line-height:1.6;color:var(--vg-color-text-muted);}
+
+.ds-size,.ds-close{min-width:44px;min-height:44px;border:0;background:transparent;cursor:pointer;
+  font-family:inherit;color:var(--vg-color-primary);font-size:13px;font-weight:600;border-radius:12px;}
+.ds-close{font-size:24px;line-height:1;color:var(--vg-color-text-muted);}
+.ds-size:focus-visible,.ds-close:focus-visible,.ds-act:focus-visible,.ds-more:focus-visible{
+  outline:2px solid var(--vg-color-primary);outline-offset:2px;}
+
+.ds-sr{position:absolute !important;width:1px !important;height:1px !important;min-width:0 !important;min-height:0 !important;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;}
+
+/* بدنه: در compact کاملاً پنهان (visibility) و قفل؛ در expanded قابل اسکرول */
+.ds-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  padding:4px 16px calc(var(--ds-foot-h,0px) + 14px);box-sizing:border-box;opacity:1;visibility:visible;touch-action:pan-y;
+  transition:opacity 200ms ease,visibility 200ms;}
+.ds-sheet[data-detent="compact"] .ds-body{opacity:0;visibility:hidden;overflow:hidden;touch-action:none;}
+.ds-more{display:block;width:100%;min-height:44px;margin-top:6px;border:0;background:transparent;cursor:pointer;
+  font-family:inherit;font-size:13px;font-weight:600;color:var(--vg-color-primary);}
+
+.ds-actions{position:absolute;inset-inline:0;bottom:0;z-index:2;touch-action:none;transform:translate3d(0,100%,0);opacity:0;visibility:hidden;pointer-events:none;transition:transform 320ms cubic-bezier(.32,.72,0,1),opacity 200ms ease,visibility 0s linear 320ms;display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;
+  padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));box-sizing:border-box;
+  background:var(--vg-color-surface);border-top:.5px solid var(--vg-color-divider);}
+.ds-actions::before{content:"";position:absolute;inset-inline:0;top:-18px;height:18px;pointer-events:none;
+  background:linear-gradient(to top,var(--vg-color-surface),rgba(255,255,255,0));}
+.ds-act{min-height:44px;padding-inline:6px;font-size:13px;white-space:normal;}
+.ds-act.secondary{background:var(--vg-color-surface);color:var(--vg-color-text);
+  border:1px solid var(--vg-color-divider);}
+
+.ds-body .bp-qv-alert{margin-top:4px;}
+.ds-body .bp-qv-alert,.ds-body .bp-qv-timing.is-due,.ds-body .bp-qv-action-hint{position:relative;border-inline-start:0;padding-inline-start:24px;}
+.ds-body .bp-qv-alert::before,.ds-body .bp-qv-timing.is-due::before,.ds-body .bp-qv-action-hint::before{content:"";position:absolute;inset-inline-start:10px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:var(--vg-color-primary);}
+.ds-body .bp-qv-alert.is-danger::before{background:var(--vg-color-danger);}
+.ds-body .bp-qv-alert.is-warning::before{background:var(--vg-color-warning);}
+.ds-body .bp-qv-item.is-check.is-deferred::before{background:var(--vg-color-neutral);}
+/* آیتم «قبل از پیشنهاد»: نقطه ستون اول گرید؛ مرکزش = نیمه‌ی خط اول عنوان (بدون top ثابت) */
+.ds-body .bp-qv-item.is-check{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;align-items:start;border-inline-start:0;padding-inline-start:11px;--ds-name-lh:calc(13px * 1.5);}
+.ds-body .bp-qv-item.is-check::before{content:"";position:static;grid-column:1;grid-row:1;align-self:start;width:7px;height:7px;border-radius:50%;background:var(--vg-color-warning);margin-top:calc(var(--ds-name-lh) / 2 - 3.5px);}
+.ds-body .bp-qv-item.is-check .bp-qv-item-name{grid-column:2;grid-row:1;min-width:0;}
+.ds-body .bp-qv-item.is-check .bp-qv-item-sub{grid-column:2;grid-row:2;}
+/* بنر «موعد احتمالی»: پدینگ و line-height بیشتر، نقطه وسط‌چین با متن */
+.ds-body .bp-qv-timing.is-due{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:center;padding:12px 14px;line-height:1.8;}
+.ds-body .bp-qv-timing.is-due::before{content:"";position:static;width:7px;height:7px;border-radius:50%;background:var(--vg-color-primary);margin-top:0;}
+.ds-body .bp-qv-story{margin-top:12px;}
+
+@media (max-width:380px){
+  .ds-actions{grid-template-columns:1fr 1fr 1fr;gap:6px;}
+  .ds-act{font-size:12px;}
+  .ds-balance{font-size:22px;}
+}
+@media (prefers-reduced-motion:reduce){
+  .ds-sheet.is-animating,.ds-body,.ds-actions,.ds-root.is-shown .ds-actions,.ds-scrim{transition:none;}
+}
+
+/* ===== فاکتور (فقط inv-sheet-v2 و انتخاب کالا) ===== */
+html .inv-sheet-v2 button.inv-header-save.btn{font-weight:700;}
+.inv-sheet-v2 .inv-header-save:disabled,.inv-sheet-v2 .inv-header-save[aria-disabled="true"]{opacity:.3;pointer-events:none;}
+html .inv-sheet-v2 button.inv-header-btn{font-weight:400;}
+.inv-sheet-v2 .prod-drop-ico,.inv-picker-layer .prod-drop-ico{display:none;}
+.inv-sheet-v2 .prod-drop-hint,.inv-picker-layer .prod-drop-hint{color:var(--vg-color-text-muted);}
+.inv-sheet-v2 .inv-customer-helper{color:var(--vg-color-text-muted);}
+
+/* ===== ثبت ویزیت (فقط .visit-card) ===== */
+/* B1: دکمه‌ها بدون خط‌چین؛ «ادامه و ثبت نتیجه» توپر، «افزودن محصول دیگر» ثانویه (tinted) */
+.visit-card .vp-add{border:0;border-style:none;}
+.visit-card .vp-add[data-vp-outcome]{background:var(--vg-color-primary);color:#fff;}
+.visit-card .vp-add[data-vp-add]{background:var(--vg-color-primary-soft);color:var(--vg-color-primary);}
+/* B2: گزینه‌ی انتخاب‌نشده سفید با متن و حاشیه‌ی خوانا (انتخاب‌شده همان آبی توپر قبلی است) */
+.visit-card .chip-opt:not(.selected){background:var(--vg-color-surface);border:1.5px solid var(--vg-color-divider);color:var(--vg-color-text);}
+/* B4: کارت ثبت‌شده سفید با نشانه‌ی تکمیل */
+.visit-card .vp-row.is-done .vp-row-main{background:var(--vg-color-surface);}
+.visit-card .vp-row.is-done .vp-row-name::before{content:"✓";color:var(--vg-color-success);font-weight:600;margin-inline-end:6px;}
+/* B5: نشانه‌ی شورون در کارت‌های «محصولات این مشتری» */
+.visit-card .vp-row-main{position:relative;padding-inline-end:34px;}
+.visit-card .vp-row-main::after{content:"›";position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);font-size:18px;line-height:1;color:var(--vg-color-text-muted);pointer-events:none;}
+/* B7: چیپ‌های تاریخ ویزیت بعدی: شبکه‌ی منظم و هم‌اندازه (تاریخ دلخواه هم‌ردیف) */
+.visit-card .chip-wrap:has([data-next-days]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.visit-card .chip-wrap:has([data-next-days]) .chip-opt{width:100%;min-width:0;justify-content:center;white-space:nowrap;}
+/* B8: خط اطلاعات تماس و متن ثانویه خواناتر */
+.visit-card #form-customer-meta,
+.visit-card .vp-sub,
+.visit-card .vp-row-meta{color:var(--vg-color-text-secondary);}
+
+/* ===== ثبت ویزیت: هدر شیشه‌ای شناور (همان .hdr-btn و --header-progress صفحات) ===== */
+.sheet.form-sheet .visit-hdr{position:sticky;top:0;z-index:6;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;column-gap:8px;margin:0 -16px;padding:0 12px 8px;box-sizing:border-box;}
+/* محو شدن متن زیر کپسول‌ها: همان blur + mask صفحات، بدون پس‌زمینه‌ی قابل‌دیدن */
+.sheet.form-sheet .visit-hdr::before{content:"";position:absolute;top:0;bottom:-18px;left:-16px;right:-16px;z-index:-1;pointer-events:none;background:transparent;backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);-webkit-mask-image:linear-gradient(to bottom,black 60%,transparent);mask-image:linear-gradient(to bottom,black 60%,transparent);}
+.sheet.form-sheet .visit-hdr>.sheet-handle{grid-column:1 / -1;justify-self:center;margin:6px auto 2px;}
+.sheet.form-sheet .visit-hdr .hdr-btn{position:relative;top:auto;inset-inline-start:auto;inset-inline-end:auto;width:44px;height:44px;min-width:44px;min-height:44px;}
+.sheet.form-sheet .visit-hdr .visit-hdr-back{grid-column:1;justify-self:start;}
+.sheet.form-sheet .visit-hdr .close-x{grid-column:3;justify-self:end;position:relative;top:auto;inset-inline-end:auto;}
+.sheet.form-sheet .visit-hdr-title{grid-column:2;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;}
+.sheet.form-sheet .visit-hdr-kicker{margin:0;font-size:12px;font-weight:500;line-height:1.3;color:var(--vg-color-text-muted);opacity:calc(1 - var(--header-progress,0));}
+.sheet.form-sheet .visit-hdr-name{max-width:100%;font-size:15px;font-weight:600;line-height:1.35;color:var(--vg-color-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.sheet.form-sheet .visit-hdr-name:empty{display:none;}
+.sheet.form-sheet .visit-back-marker{display:none;}
+
