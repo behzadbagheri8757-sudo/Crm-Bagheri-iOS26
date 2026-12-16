@@ -1243,12 +1243,12 @@ html .vp-qty-input:focus{outline:2px solid var(--vg-color-primary);outline-offse
 /* ===== DetentSheet (v186) — غیرمودال؛ ریشه #detentRoot؛ js/ui-detent-sheet.js ===== */
 .ds-root{position:fixed;top:0;left:0;right:0;bottom:0;z-index:60;pointer-events:none;--qv-box-radius:14px;}
 /* تنها لایه‌ی تیره/بلور این ریشه. pointer-events:none تا ردیف‌های پشت قابل تپ بمانند. */
-.ds-scrim{position:absolute;inset:0;background:rgba(0,0,0,.25);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity 320ms cubic-bezier(.32,.72,0,1);}
+.ds-scrim{position:absolute;inset:0;background:rgba(11,31,58,.5);-webkit-backdrop-filter:none;backdrop-filter:none;opacity:0;pointer-events:none;transition:opacity 320ms cubic-bezier(.32,.72,0,1);}
 .ds-root.is-shown .ds-scrim{opacity:1;}
 .ds-root.is-closed{visibility:hidden;}
 .ds-sheet{position:absolute;inset-inline:0;bottom:0;height:90vh;height:90dvh;box-sizing:border-box;
   display:flex;flex-direction:column;pointer-events:auto;overflow:hidden;
-  background:var(--vg-color-surface);color:var(--vg-color-text);border-radius:20px 20px 0 0;
+  background:var(--vg-glass-sheen),var(--vg-glass-tint);backdrop-filter:var(--vg-glass-blur);-webkit-backdrop-filter:var(--vg-glass-blur);color:var(--vg-color-text);border-radius:20px 20px 0 0;
   box-shadow:0 -8px 30px rgba(0,0,0,.14);
   transform:translate3d(0,100%,0);will-change:transform;}
 .ds-sheet.is-animating{transition:transform 320ms cubic-bezier(.32,.72,0,1);}
@@ -1263,6 +1263,12 @@ body.ds-open .fab{opacity:0;pointer-events:none;}
 /* صفحه‌ی پشت قفل است (js: lockPage) */
 body.ds-open{overscroll-behavior:none;}
 
+/* تماس: دایره‌ی آبی مثل دکمه‌ی تماس آیفون، کنار شماره‌ی مشتری */
+.ds-meta-row{display:flex;align-items:center;gap:10px;margin-top:2px;}
+.ds-meta-row .ds-meta{flex:1;min-width:0;margin-top:0;}
+.ds-call{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--vg-color-primary);color:var(--vg-color-surface);box-shadow:0 4px 12px rgba(11,31,58,.18);text-decoration:none;-webkit-tap-highlight-color:transparent;}
+.ds-call:active{transform:scale(.94);}
+.ds-call:focus-visible{outline:2px solid var(--vg-color-primary);outline-offset:2px;}
 .ds-handle-zone{flex:none;height:44px;display:flex;align-items:center;justify-content:center;
   touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab;}
 .ds-handle{width:40px;height:5px;border-radius:3px;background:rgba(60,60,67,.32);pointer-events:none;}
@@ -1312,9 +1318,9 @@ html[data-theme="dark"] .ds-handle{background:rgba(235,235,245,.36);}
 
 .ds-actions{position:absolute;inset-inline:0;bottom:0;z-index:2;touch-action:none;transform:translate3d(0,100%,0);opacity:0;visibility:hidden;pointer-events:none;transition:transform 320ms cubic-bezier(.32,.72,0,1),opacity 200ms ease,visibility 0s linear 320ms;display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;
   padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));box-sizing:border-box;
-  background:var(--vg-color-surface);border-top:.5px solid var(--vg-color-divider);}
+  background:var(--vg-glass-sheen),var(--vg-glass-tint);border-top:.5px solid var(--vg-color-divider);}
 .ds-actions::before{content:"";position:absolute;inset-inline:0;top:-18px;height:18px;pointer-events:none;
-  background:linear-gradient(to top,var(--vg-color-surface),rgba(255,255,255,0));}
+  background:linear-gradient(to top,var(--vg-glass-tint),transparent);}
 .ds-act{min-height:44px;padding-inline:6px;font-size:13px;white-space:normal;}
 .ds-act.secondary{background:var(--vg-color-surface);color:var(--vg-color-text);
   border:1px solid var(--vg-color-divider);}
