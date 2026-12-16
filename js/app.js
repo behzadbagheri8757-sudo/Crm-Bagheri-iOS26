@@ -99,14 +99,14 @@ function invoiceDocHtml(inv, cust, forPrint){
         <tbody>${itemRows}</tbody>
       </table>
       <table class="inv-totals">
-        <tr><td>جمع جزء</td><td>${toman(subtotal)} تومان</td></tr>
+        <tr><td>جمع جزء</td><td>${toman(subtotal)} ت</td></tr>
         ${discount>0?(inv.discountType==='percent'
-          ?`<tr><td>تخفیف (${toman(discount)}٪)</td><td>${toman(discountAmount)} تومان</td></tr>`
-          :`<tr><td>تخفیف کلی فاکتور</td><td>${toman(discount)} تومان</td></tr>`):''}
-        <tr class="inv-final"><td>مبلغ قابل پرداخت</td><td>${toman(inv.total)} تومان</td></tr>
-        ${hasPrev?`<tr><td>مانده حساب قبل از فاکتور</td><td>${toman(Math.abs(inv.prevBalance))} تومان (${balanceStatusWord(inv.prevBalance)})</td></tr>`:''}
-        ${paidAmount>0?`<tr><td>پرداختی همراه این فاکتور</td><td>${toman(paidAmount)} تومان</td></tr>`:''}
-        ${(hasPrev||hasFinal)?`<tr class="inv-final"><td>مانده حساب بعد از فاکتور</td><td>${toman(Math.abs(inv.newBalance))} تومان (${balanceStatusWord(inv.newBalance)})</td></tr>`:''}
+          ?`<tr><td>تخفیف (${toman(discount)}٪)</td><td>${toman(discountAmount)} ت</td></tr>`
+          :`<tr><td>تخفیف کلی فاکتور</td><td>${toman(discount)} ت</td></tr>`):''}
+        <tr class="inv-final"><td>مبلغ قابل پرداخت</td><td>${toman(inv.total)} ت</td></tr>
+        ${hasPrev?`<tr><td>مانده حساب قبل از فاکتور</td><td>${toman(Math.abs(inv.prevBalance))} ت (${balanceStatusWord(inv.prevBalance)})</td></tr>`:''}
+        ${paidAmount>0?`<tr><td>پرداختی همراه این فاکتور</td><td>${toman(paidAmount)} ت</td></tr>`:''}
+        ${(hasPrev||hasFinal)?`<tr class="inv-final"><td>مانده حساب بعد از فاکتور</td><td>${toman(Math.abs(inv.newBalance))} ت (${balanceStatusWord(inv.newBalance)})</td></tr>`:''}
       </table>
       <div style="margin-top:14px;font-size:.82rem;line-height:1.7;text-align:right;">
         <div>بانک صادرات / بهزاد باقری</div>
@@ -299,7 +299,7 @@ function statementDocHtml(c, forPrint){
         <tbody>${rowsHtml || `<tr><td colspan="5" style="text-align:center;">تراکنشی ثبت نشده</td></tr>`}</tbody>
       </table>
       <table class="inv-totals">
-        <tr class="inv-final"><td>مانده نهایی (${balanceStatusWord(finalBalance)})</td><td>${toman(Math.abs(finalBalance))} تومان</td></tr>
+        <tr class="inv-final"><td>مانده نهایی (${balanceStatusWord(finalBalance)})</td><td>${toman(Math.abs(finalBalance))} ت</td></tr>
       </table>
       ${forPrint?`
       <div class="inv-signatures">
@@ -925,9 +925,10 @@ function formCustomerSectionHtml(cid, formType){
   const isInvoice = formType==='invoice';
   const metaText = customer ? esc([customer.ownerName,customer.phone,customer.region].filter(Boolean).join(' · ')) : '';
   const metaHidden = (isInvoice || !metaText) ? ' hidden' : '';
+  const invoiceMetaText = customer && customer.phone ? esc(customer.phone) : '';
   const customerLabel = isInvoice ? '' : '<label for="form-customer-select">مشتری</label>';
-  const helperText = isInvoice ? (customer ? '' : 'مشتری را انتخاب کنید') : metaText;
-  const helperHidden = isInvoice && customer ? ' hidden' : metaHidden;
+  const helperText = isInvoice ? invoiceMetaText : metaText;
+  const helperHidden = isInvoice ? (invoiceMetaText ? '' : ' hidden') : metaHidden;
   return `<section class="form-customer-picker" data-form-customer="${esc(formType)}">
     <div class="field${isInvoice ? ' inv-customer-picker-field' : ''}">${customerLabel}
       <select id="form-customer-select" aria-label="مشتری"${isInvoice ? ' aria-describedby="form-customer-meta"' : ''}><option value="">انتخاب مشتری…</option>${formCustomerOptionsHtml(cid)}</select>
@@ -1025,8 +1026,13 @@ function openCustomerFirstForm(formType, opts){
     if(overlay) overlay.style.zIndex='80';
     const genericClose=document.getElementById('closeX');
     if(genericClose) genericClose.style.display='none';
+  }
+  // Cancel works before a customer is chosen. Nothing has been entered yet (every field is
+  // disabled), so there is nothing to protect: close directly. This was previously bound
+  // only inside the non-invoice branch, so invoice cancel did nothing until a customer was picked.
+  if(presentedSheet){
     const cancel=document.getElementById('inv-cancel');
-    if(cancel) cancel.addEventListener('click',async()=>{ if(await window.__requestAppExit('invoice-cancel')) closeModal(); });
+    if(cancel) cancel.addEventListener('click',()=>{ closeModal(); });
   }
   const select=document.getElementById('form-customer-select');
   if(select){
@@ -2201,7 +2207,10 @@ function openAddVisit(cid, opts){
   }
 
   const visitFormHtml =
-    '<h3>ثبت ویزیت</h3>' +
+    '<header class="visit-hdr" data-visit-hdr>' +
+      '<button type="button" class="hdr-btn visit-hdr-back" data-visit-hdr-back aria-label="بازگشت" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' +
+      '<div class="visit-hdr-title"><h3 class="visit-hdr-kicker">ثبت ویزیت</h3><span class="visit-hdr-name" data-visit-name></span></div>' +
+    '</header>' +
     formCustomerSectionHtml(cid,'visit') +
     visitPreHtml +
     '<div style="display:flex;gap:8px;">' +
@@ -2225,7 +2234,7 @@ function openAddVisit(cid, opts){
   else { const s=openSheet(visitFormHtml,{dirtyCheck:true}); if(s) s.classList.add('form-sheet'); }
 
   const state = {
-    kind: null,
+    kind: 'normal',
     result: null,
     offeredProducts: [],
     pendingProductId: null,
@@ -2436,7 +2445,7 @@ function openAddVisit(cid, opts){
     '</span>';
   }
   function footerBack(target){
-    return '<div class="vp-footer"><button type="button" class="vp-back visit-stage-back" data-back-step="' + esc(target) + '">بازگشت</button></div>';
+    return '<i class="visit-back-marker" data-back-step="' + esc(target) + '" hidden></i>';
   }
   function shownProductIds(){
     const shown = {};
@@ -2453,7 +2462,7 @@ function openAddVisit(cid, opts){
     const cur = state.pendingProductId ? currentOffer(state.pendingProductId) : null;
 
     if (step === 'kind') {
-      html = '<div class="visit-card visit-card-enter" data-visit-step="kind"><div class="q-title">نوع ویزیت</div><div class="chip-wrap">' + KIND_CHIPS.map(function (o) { return chipBtn('kind', o.value, o.label); }).join('') + '</div></div>';
+      html = '<div class="visit-card visit-card-enter" data-visit-step="kind"><div class="q-title">نوع ویزیت</div><div class="chip-wrap">' + KIND_CHIPS.map(function (o) { return chipBtn('kind', o.value, o.label, state.kind === o.value); }).join('') + '</div></div>';
     } else if (step === 'outcome') {
       const accepted = (state.offeredProducts || []).some(function (op) { return op && op.reaction === 'accepted'; });
       const noProducts = !(state.offeredProducts || []).length;
@@ -2544,14 +2553,43 @@ function openAddVisit(cid, opts){
     if (sheetEl) sheetEl.dataset.dirty = '1';
   }
 
+  function setupVisitHeader(){
+    const vSheet = stage ? stage.closest('.sheet') : null;
+    if (!vSheet) return;
+    const hdr = vSheet.querySelector('[data-visit-hdr]');
+    if (!hdr || hdr.dataset.wired) return;
+    hdr.dataset.wired = '1';
+    const handle = vSheet.querySelector(':scope > .sheet-handle');
+    const closeX = vSheet.querySelector(':scope > #closeX');
+    if (handle) hdr.insertBefore(handle, hdr.firstChild);
+    if (closeX) { closeX.classList.add('hdr-btn'); hdr.appendChild(closeX); }
+    const backBtn = hdr.querySelector('[data-visit-hdr-back]');
+    if (backBtn) backBtn.addEventListener('click', function () {
+      if (state.backStep) { state.step = state.backStep; renderStage(); }
+    });
+    const nameEl = hdr.querySelector('[data-visit-name]');
+    const syncName = function (id) {
+      const c = (data.customers || []).find(function (x) { return x && x.id === id; });
+      if (nameEl) nameEl.textContent = c ? (c.name || '') : '';
+    };
+    syncName(cid);
+    const sel = vSheet.querySelector('#form-customer-select');
+    if (sel) sel.addEventListener('change', function () { syncName(sel.value); });
+    const onScroll = function () {
+      const p = Math.min(1, Math.max(0, vSheet.scrollTop / 48));
+      hdr.style.setProperty('--header-progress', p.toFixed(3));
+    };
+    vSheet.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  }
+
   function bindStageChips(){
     if (!stage) return;
-    stage.querySelectorAll('.visit-stage-back').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const next = btn.getAttribute('data-back-step');
-        if (next) { state.step = next; renderStage(); }
-      });
-    });
+    const backMarker = stage.querySelector('[data-back-step]');
+    state.backStep = backMarker ? backMarker.getAttribute('data-back-step') : null;
+    const vSheet = stage.closest('.sheet');
+    const hBack = vSheet ? vSheet.querySelector('[data-visit-hdr-back]') : null;
+    if (hBack) hBack.hidden = !state.backStep;
     stage.querySelectorAll('[data-vp-open]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         markDirty(btn);
@@ -2824,6 +2862,7 @@ function openAddVisit(cid, opts){
   });
 
   renderStage();
+  setupVisitHeader();
 }
 
 function openCustomerDetail(cid){
@@ -2980,6 +3019,13 @@ function openInvoiceForm(cid, editInv, opts){
   const invoiceCtx = typeof createComputationContext === 'function'
     ? createComputationContext({ data: data })
     : null;
+  /* v118 (item 6 memo audit): the invoice form keeps one context for its whole life, while this modal
+     saves and edits source records in place (length-preserving edits such as inv.total or p.amount are
+     not seen by the memo signature). Every balance read therefore invalidates the context first. */
+  function freshInvoiceCtx(){
+    if (invoiceCtx && typeof invoiceCtx.invalidate === 'function') invoiceCtx.invalidate();
+    return invoiceCtx;
+  }
   const productCache = Object.create(null);
   const fifoCostCache = Object.create(null);
   const lastSaleCustomerCache = Object.create(null);
@@ -3094,8 +3140,8 @@ function openInvoiceForm(cid, editInv, opts){
   // "مانده قبلی": مانده مشتری بدون احتساب این فاکتور اصلاً — برای فاکتور جدید یعنی مانده فعلی،
   // برای ویرایش یعنی مانده فعلی منهای سهم همین فاکتور (چه از بابت جمع فاکتور و چه از بابت پرداختی‌های همراهش)
   let prevBalance = editInv
-     ? (customerTotals(cid, invoiceCtx).balance - editInv.total + invoiceOnRecordPaid(editInv))
-     : customerTotals(cid, invoiceCtx).balance;
+     ? (customerTotals(cid, freshInvoiceCtx()).balance - editInv.total + invoiceOnRecordPaid(editInv))
+     : customerTotals(cid, freshInvoiceCtx()).balance;
 
   function lastSaleToCustomer(productId){
     if(Object.prototype.hasOwnProperty.call(lastSaleCustomerCache, productId)) return lastSaleCustomerCache[productId];
@@ -3234,7 +3280,7 @@ function openInvoiceForm(cid, editInv, opts){
     if(frequentProductsCache) return frequentProductsCache;
     frequentProductsCache = [];
     try{
-      const beh = (typeof customerBehavior === 'function') ? customerBehavior(cid, invoiceCtx) : null;
+      const beh = (typeof customerBehavior === 'function') ? customerBehavior(cid, freshInvoiceCtx()) : null;
       const top = beh && Array.isArray(beh.topProducts) ? beh.topProducts : [];
       const seen = Object.create(null);
       top.forEach(t=>{
@@ -3349,6 +3395,12 @@ function openInvoiceForm(cid, editInv, opts){
     const remainCls = newBalance>0 ? 'accent-rust' : 'accent-olive';
     const totalChipEl = document.getElementById('inv-total-chip-value');
     if(totalChipEl) totalChipEl.textContent = toman(total) + ' ت';
+    const saveBtnEl = document.getElementById('save-invoice');
+    if(saveBtnEl){
+      const canSave = total > 0 && rows.some(r => r.productId && Number(r.qty) > 0);
+      saveBtnEl.disabled = !canSave;
+      saveBtnEl.setAttribute('aria-disabled', canSave ? 'false' : 'true');
+    }
     const summaryEl = document.getElementById('calc-summary');
     if(summaryEl) summaryEl.innerHTML = `
       <div class="ledger-row inv-sum-tertiary"><span class="name">مانده قبلی مشتری</span><span class="filler"></span><span class="amount">${toman(prevBalance)} ت</span></div>
@@ -3364,7 +3416,7 @@ function openInvoiceForm(cid, editInv, opts){
   }
 
   function buyerBalanceWithoutEditedInvoice(customerId){
-    let balance=customerTotals(customerId,invoiceCtx).balance;
+    let balance=customerTotals(customerId,freshInvoiceCtx()).balance;
     if(editInv && editInv.customerId===customerId){
       balance=balance-(Number(editInv.total)||0)+(Number(editInv.cashPaid)||0)+(Number(editInv.cardPaid)||0)+(Number(editInv.transferPaid)||0)+(Number(editInv.checkPaid)||0);
     }
@@ -3402,7 +3454,7 @@ function openInvoiceForm(cid, editInv, opts){
       if(wrap) wrap.hidden=false;
       if(select){
         const options=buyerIdentityMatches.map(function(c,index){
-          const bal=customerTotals(c.id,invoiceCtx).balance;
+          const bal=customerTotals(c.id,freshInvoiceCtx()).balance;
           const hint=c.phone ? ' · '+c.phone : '';
           const value='existing:'+esc(c.id);
           const title=buyerIdentityMatches.length===1 ? 'استفاده از حساب قبلی: ' : 'حساب قبلی '+enToFaDigits(String(index+1))+' · ';
@@ -3490,12 +3542,6 @@ function openInvoiceForm(cid, editInv, opts){
           <div class="inv-section inv-customer-section">
             <h2 class="inv-section-title">مشخصات مشتری</h2>
             ${formCustomerSectionHtml(cid,'invoice')}
-            ${cust ? `<div class="inv-customer-context">
-              <div class="inv-customer-info">
-                <div class="inv-customer-name">${custDisplay}</div>
-                ${cust.phone?`<div class="inv-customer-meta">${esc(cust.phone)}</div>`:''}
-              </div>
-            </div>` : ''}
           </div>
 
           <div class="inv-section inv-items-section">
