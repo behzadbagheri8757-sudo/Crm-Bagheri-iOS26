@@ -2208,7 +2208,7 @@ function openAddVisit(cid, opts){
 
   const visitFormHtml =
     '<header class="visit-hdr" data-visit-hdr>' +
-      '<button type="button" class="hdr-btn visit-hdr-back" data-visit-hdr-back aria-label="بازگشت" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' +
+      '<button type="button" class="hdr-btn visit-hdr-back" data-visit-hdr-back aria-label="بازگشت" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5 7 7-7 7"/></svg></button>' +
       '<div class="visit-hdr-title"><h3 class="visit-hdr-kicker">ثبت ویزیت</h3><span class="visit-hdr-name" data-visit-name></span></div>' +
     '</header>' +
     formCustomerSectionHtml(cid,'visit') +
