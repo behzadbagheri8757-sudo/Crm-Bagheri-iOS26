@@ -1827,11 +1827,13 @@
 
     // Compact: name, debt (red + «تومان» when owed), risk chip, last purchase (relative day shown once).
     var debt = totals.balance || 0;
+    // The relationship chip sits beside the balance label (right column, under the amount), not in the left column.
+    var chipHtml = riskLabel ? '<span class="ds-chip is-' + esc(riskTone) + '">' + esc(riskLabel) + '</span>' : '';
     var balanceHtml = debt > 0
-      ? '<div class="ds-balance is-debt">' + toman(debt) + '<small>تومان</small></div><div class="ds-balance-label">بدهکار</div>'
+      ? '<div class="ds-balance is-debt">' + toman(debt) + '<small>تومان</small></div><div class="ds-balance-foot"><span class="ds-balance-label">بدهکار</span></div>'
       : (debt < 0
-          ? '<div class="ds-balance">' + toman(Math.abs(debt)) + '<small>تومان</small></div><div class="ds-balance-label">بستانکار</div>'
-          : '<div class="ds-balance-label">تسویه شده</div>');
+          ? '<div class="ds-balance">' + toman(Math.abs(debt)) + '<small>تومان</small></div><div class="ds-balance-foot"><span class="ds-balance-label">بستانکار</span></div>'
+          : '<div class="ds-balance-foot"><span class="ds-balance-label">تسویه شده</span></div>');
     var P = global.BagheriPresent || {};
     var lp = summary.lastPurchase;
     var rel = lp && typeof P.relDays === 'function' ? P.relDays(lp.date) : '';
@@ -1850,9 +1852,7 @@
           (c.phone ? '<bdi class="ds-phone" dir="ltr">' + esc(c.phone) + '</bdi>' : '') + '</div>' : '') +
         (telDigits ? '<a class="ds-call" href="tel:' + telDigits + '" aria-label="تماس با ' + esc(c.name || 'مشتری') + '">' + callIco + '</a>' : '') +
         '</div>' : '') +
-      '<div class="ds-status-row"><div>' + balanceHtml + '</div>' +
-        (riskLabel ? '<span class="ds-chip is-' + esc(riskTone) + '">' + esc(riskLabel) + '</span>' : '') +
-      '</div>' +
+      '<div class="ds-status-row"><div class="ds-balance-block">' + balanceHtml + '</div>' + chipHtml + '</div>' +
       lastHtml;
 
     // Expanded: alerts, purchase details (no repeated relative day), products, status summary, detail link.
