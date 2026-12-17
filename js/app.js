@@ -923,17 +923,26 @@ function formCustomerOptionsHtml(selectedId){
 function formCustomerSectionHtml(cid, formType){
   const customer=(data.customers||[]).find(c=>c && c.id===cid) || null;
   const isInvoice = formType==='invoice';
+  if(isInvoice){
+    const phone = customer && customer.phone ? String(customer.phone).trim() : '';
+    const phoneHref = phone.replace(/[^\d+]/g,'');
+    return `<section class="form-customer-picker inv-customer-picker" data-form-customer="invoice">
+      <div class="inv-customer-card${customer?' is-selected':''}">
+        <div class="inv-customer-name-row">
+          <span class="inv-customer-selected-name inv-customer-name">${customer?esc(customer.name||'—'):'انتخاب مشتری…'}</span>
+          <span class="inv-customer-change-mark" aria-hidden="true">‹</span>
+          <select id="form-customer-select" class="inv-customer-native-select" aria-label="${customer?'تغییر مشتری':'انتخاب مشتری'}"><option value="">انتخاب مشتری…</option>${formCustomerOptionsHtml(cid)}</select>
+        </div>
+        ${phone ? `<div class="inv-customer-phone-row"><a class="inv-customer-phone" href="tel:${esc(phoneHref)}" dir="ltr">${esc(phone)}</a></div>` : ''}
+      </div>
+    </section>`;
+  }
   const metaText = customer ? esc([customer.ownerName,customer.phone,customer.region].filter(Boolean).join(' · ')) : '';
-  const metaHidden = (isInvoice || !metaText) ? ' hidden' : '';
-  const invoiceMetaText = customer && customer.phone ? esc(customer.phone) : '';
-  const customerLabel = isInvoice ? '' : '<label for="form-customer-select">مشتری</label>';
-  const helperText = isInvoice ? invoiceMetaText : metaText;
-  const helperHidden = isInvoice ? (invoiceMetaText ? '' : ' hidden') : metaHidden;
   return `<section class="form-customer-picker" data-form-customer="${esc(formType)}">
-    <div class="field${isInvoice ? ' inv-customer-picker-field' : ''}">${customerLabel}
-      <select id="form-customer-select" aria-label="مشتری"${isInvoice ? ' aria-describedby="form-customer-meta"' : ''}><option value="">انتخاب مشتری…</option>${formCustomerOptionsHtml(cid)}</select>
+    <div class="field"><label for="form-customer-select">مشتری</label>
+      <select id="form-customer-select" aria-label="مشتری"><option value="">انتخاب مشتری…</option>${formCustomerOptionsHtml(cid)}</select>
     </div>
-    <div class="sub${isInvoice ? ' inv-customer-helper' : ''}" id="form-customer-meta"${helperHidden}>${helperText}</div>
+    <div class="sub" id="form-customer-meta"${metaText?'':' hidden'}>${metaText}</div>
   </section>`;
 }
 // Render the selected-customer form inside the sheet captured when the
@@ -1003,7 +1012,7 @@ function openCustomerFirstForm(formType, opts){
       <div class="inv-header"><button type="button" class="inv-header-btn" id="inv-cancel">انصراف</button><div class="inv-header-title"><span class="inv-header-title-main">فاکتور جدید</span><span class="inv-header-title-sub">پیش‌نویس</span></div><button type="button" class="btn inv-header-save" disabled>ثبت</button></div>
       <div class="inv-body"><div class="inv-total-chip" aria-disabled="true"><span class="inv-total-chip-label">جمع این فاکتور</span><strong class="inv-total-chip-value">—</strong></div>
       <div class="inv-section inv-customer-section"><h2 class="inv-section-title">مشخصات مشتری</h2>${formCustomerSectionHtml('',formType)}</div>
-      <div class="inv-section inv-items-section" aria-disabled="true"><div class="inv-items-card-head"><span class="inv-items-card-label">اقلام فاکتور</span></div><div class="inv-items-card"><div class="inv-items"><div class="empty">پس از انتخاب مشتری، اقلام فاکتور فعال می‌شوند.</div></div><button type="button" class="inv-add-line" disabled>+ افزودن قلم جدید</button></div></div>
+      <div class="inv-section inv-items-section" aria-disabled="true"><div class="inv-items-card-head"><span class="inv-items-card-label">اقلام فاکتور</span></div><div class="inv-items-card"><div class="inv-items"><div class="empty">پس از انتخاب مشتری، اقلام فاکتور فعال می‌شوند.</div></div><button type="button" class="inv-add-line" disabled>+ افزودن کالا</button></div></div>
       <div class="inv-section inv-details-section" aria-disabled="true"><h2 class="inv-section-title">مشخصات فاکتور</h2><div class="empty">اطلاعات فاکتور پس از انتخاب مشتری نمایش داده می‌شود.</div></div></div></div>`;
   } else if(formType==='payment'){
     formBody=`<h3>ثبت تراکنش</h3>${formCustomerSectionHtml('',formType)}<div class="q-block" aria-disabled="true"><div class="q-title">روش پرداخت</div><div class="chip-wrap">${TX_METHOD_CHIPS.map(o=>`<button type="button" class="chip-opt" disabled>${esc(o.label)}</button>`).join('')}</div></div><fieldset disabled><div class="field"><label>تاریخ</label>${shamsiDateInputHTML('f-date',todayISO())}</div><div class="field"><label>مبلغ (تومان)</label><input type="text" inputmode="decimal" placeholder="پس از انتخاب مشتری"></div><div class="field"><label>توضیح (اختیاری)</label><input placeholder=""></div></fieldset><div class="empty">پس از انتخاب مشتری، روش پرداخت و جزئیات دریافت فعال می‌شوند.</div>`;
@@ -3246,11 +3255,9 @@ function openInvoiceForm(cid, editInv, opts){
   let prodDropOpenRow = null;
   let prodDropOpening = false;
   // Stage 3 — which row (if any) is currently expanded to its active/edit
-  // view. Populated rows render collapsed by default; an empty row (still
-  // awaiting a product) is always shown in its active form regardless of
-  // this value, since it has no collapsed summary to fall back to.
-  let activeRowIndex = rows.findIndex(r=>!r.productId);
-  if(activeRowIndex < 0) activeRowIndex = null;
+  // view. Populated rows render collapsed by default; an empty staging row
+  // remains visually hidden while the separate product picker is presented.
+  let activeRowIndex = null;
   // Invoice date and optional due date are kept in this form closure so renderSheet() cannot reset user selections.
   let invoiceDateStr = editInv ? editInv.date : todayISO();
   let invoiceDueEnabled = !!(editInv && editInv.dueDate);
@@ -3342,7 +3349,7 @@ function openInvoiceForm(cid, editInv, opts){
           <div class="inv-line-market-row"><span>آخرین فروش کلی</span><strong data-market="last-any">${rowLastAny?`${toman(rowLastAny.price)} ت — ${faDate(rowLastAny.date)}`:'ثبت نشده'}</strong></div>
           <div class="inv-line-market-row"><span>آخرین فروش به این مشتری</span><strong data-market="last-customer">${rowLastCustomer?`${toman(rowLastCustomer.price)} ت — ${faDate(rowLastCustomer.date)}`:'ثبت نشده'}</strong></div>
         </details>`;
-      const isRowActive = !prod || idx === activeRowIndex;
+      const isRowActive = idx === activeRowIndex;
       return `
       <div class="inv-line${prod?'':' inv-line-empty'}${isRowActive?' is-active':''}" data-row="${idx}">
         ${prod?`<div class="inv-line-collapsed" role="button" tabindex="0" aria-label="ویرایش ${label}">
@@ -3550,7 +3557,7 @@ function openInvoiceForm(cid, editInv, opts){
             </div>
             <div class="inv-items-card">
               <div id="items-wrap" class="inv-items">${itemsHtml()}</div>
-              <button type="button" class="inv-add-line" id="add-row"><span class="inv-add-line-icon" aria-hidden="true">+</span> افزودن قلم جدید</button>
+              <button type="button" class="inv-add-line" id="add-row"><span class="inv-add-line-icon" aria-hidden="true">+</span> افزودن کالا</button>
             </div>
           </div>
 
