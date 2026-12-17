@@ -653,8 +653,8 @@ html[data-theme="dark"] .bp-target-strip.is-ontrack .bp-target-strip-status{colo
 html:not([data-theme="dark"]) .rp-sec-link{color:color-mix(in srgb,var(--vg-color-primary) 78%,#000);}
 html .inv-sheet-v2 .inv-header-title-main{font-size:17px;font-weight:600;}
 html .inv-sheet-v2 .inv-header-title-sub{font-size:11px;font-weight:400;}
-html .inv-sheet-v2 .inv-customer-name{font-size:13px;font-weight:600;}
-html .inv-sheet-v2 .inv-customer-meta{font-size:12px;font-weight:400;}
+html .inv-sheet-v2 .inv-customer-selected-name{font-size:15px;font-weight:600;}
+html .inv-sheet-v2 .inv-customer-phone{font-size:13px;font-weight:400;}
 html .inv-sheet-v2 .inv-total-chip{padding:8px 16px;}
 html .inv-sheet-v2 .inv-total-chip-label{font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;}
 html .inv-sheet-v2 .inv-total-chip-value{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;}
@@ -1148,7 +1148,6 @@ html .inv-sheet-v2 .inv-section{margin:0 0 16px;}
 html .inv-sheet-v2 .inv-section-title,
 html .inv-sheet-v2 .inv-items-card-head,
 html .inv-sheet-v2 .inv-payment-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;padding:0 16px 4px;font-size:13px;font-weight:400;color:var(--vg-color-text-muted);}
-html .inv-sheet-v2 .inv-customer-context,
 html .inv-sheet-v2 .inv-items-card,
 html .inv-sheet-v2 .inv-rows,
 html .inv-sheet-v2 .inv-payment-actions,
@@ -1217,7 +1216,7 @@ html .inv-sheet-v2 .inv-check-details input,html .inv-sheet-v2 .inv-check-detail
 @keyframes invPaymentSheetIn{from{transform:translateY(24px);opacity:.7}to{transform:translateY(0);opacity:1}}
 html .inv-sheet-v2 .inv-payment-actions .inv-payment-action{min-height:52px;gap:2px;}
 
-/* ---- فاکتور: ردیف «افزودن قلم جدید» به‌صورت ردیف iOS (هم‌راستا با ردیف‌های گروه) ---- */
+/* ---- فاکتور: تنها نقطهٔ ورود افزودن کالا، به‌صورت ردیف iOS ---- */
 html .inv-sheet-v2 .inv-items-card > .inv-add-line{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;margin:0;padding:10px 16px;border:0;border-top:0.5px solid rgba(60,60,67,0.12);border-radius:0;background:transparent;box-shadow:none;color:var(--vg-color-primary);font-family:inherit;font-size:15px;font-weight:500;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent;}
 html .inv-sheet-v2 .inv-items-card > .inv-add-line:active{background:rgba(118,118,128,0.10);}
 html .inv-sheet-v2 .inv-add-line-icon{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:999px;background:var(--vg-color-primary);color:#fff;font-size:17px;font-weight:500;line-height:1;flex:none;}
@@ -1352,7 +1351,6 @@ html[data-theme="dark"] .ds-handle{background:rgba(235,235,245,.36);}
 /* ===== فاکتور (فقط inv-sheet-v2 و انتخاب کالا) ===== */
 .inv-sheet-v2 .prod-drop-ico,.inv-picker-layer .prod-drop-ico{display:none;}
 .inv-sheet-v2 .prod-drop-hint,.inv-picker-layer .prod-drop-hint{color:var(--vg-color-text-muted);}
-.inv-sheet-v2 .inv-customer-helper{color:var(--vg-color-text-muted);}
 
 /* ===== ثبت ویزیت (فقط .visit-card) ===== */
 /* B1: دکمه‌ها بدون خط‌چین؛ «ادامه و ثبت نتیجه» توپر، «افزودن محصول دیگر» ثانویه (tinted) */
