@@ -1217,7 +1217,7 @@ html .inv-sheet-v2 .inv-check-details input,html .inv-sheet-v2 .inv-check-detail
 html .inv-sheet-v2 .inv-payment-actions .inv-payment-action{min-height:52px;gap:2px;}
 
 /* ---- فاکتور: تنها نقطهٔ ورود افزودن کالا، به‌صورت ردیف iOS ---- */
-html .inv-sheet-v2 .inv-items-card > .inv-add-line{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;margin:0;padding:10px 16px;border:0;border-top:0.5px solid rgba(60,60,67,0.12);border-radius:0;background:transparent;box-shadow:none;color:var(--vg-color-primary);font-family:inherit;font-size:15px;font-weight:500;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+html .inv-sheet-v2 .inv-items-card > .inv-add-line{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;margin:0;padding:10px 16px;border:0;border-top:0.5px solid rgba(60,60,67,0.12);border-radius:0;background:transparent;box-shadow:none;color:var(--vg-color-primary);font-family:inherit;font-size:15px;font-weight:600;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent;}
 html .inv-sheet-v2 .inv-items-card > .inv-add-line:active{background:rgba(118,118,128,0.10);}
 html .inv-sheet-v2 .inv-add-line-icon{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:999px;background:var(--vg-color-primary);color:#fff;font-size:17px;font-weight:500;line-height:1;flex:none;}
 
