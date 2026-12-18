@@ -585,13 +585,13 @@ html .inv-sheet-v2 input.inv-mini-input.has-input-clear{padding-inline-end:26px 
 html .inv-sheet-v2 .inv-line-view-active{background:var(--vg-color-surface-soft);}
 .inv-sheet-v2 .inv-line.is-active:not(.inv-line-empty) .inv-line-sub::after{content:'';flex:none;width:16px;height:16px;margin-inline-start:auto;opacity:.38;background-color:var(--vg-color-text-muted);pointer-events:none;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E") center/contain no-repeat;}
 .inv-sheet-v2 .inv-line-view-active .row-product-search.inv-line-name{padding-left:50px !important;}
-html .inv-sheet-v2 .inv-line-del{width:24px;height:24px;border:0;border-radius:999px;background:var(--vg-color-danger, #FF3B30);color:#fff;font-size:15px;font-weight:600;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:0;box-shadow:none;}
+html .inv-sheet-v2 .inv-line-del{width:28px;height:28px;min-width:28px;border:0;border-radius:999px;background:rgba(255,255,255,.62);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);color:var(--vg-color-danger, #FF3B30);font-size:0;line-height:0;display:inline-flex;align-items:center;justify-content:center;padding:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 2px 8px rgba(0,0,0,.12);}
+html .inv-sheet-v2 .inv-line-del svg{display:block;width:13px;height:13px;}
 html .inv-sheet-v2 .inv-line-del:active{background-color:var(--vg-color-danger-soft);color:var(--vg-color-danger);}
 .prod-drop-panel{border:1px solid var(--vg-color-border);border-radius:20px;box-shadow:var(--vg-shadow-overlay), 0 0 0 1px var(--vg-color-border);}
 html[data-theme="dark"] .prod-drop-panel{background:var(--vg-glass-tint);border-color:var(--vg-color-border);box-shadow:var(--vg-shadow-overlay), 0 0 0 1px var(--vg-color-border);}
 .inv-sheet-v2 .inv-line:has(.prod-drop.is-open) .inv-line-view-active{box-shadow:inset 0 0 0 1.5px var(--vg-color-primary);}
 .inv-sheet-v2 .inv-summary-section{padding:16px 16px 14px;}
-.inv-sheet-v2 .inv-summary-section .inv-section-title{margin-bottom:8px;}
 .inv-summary-section #calc-summary .ledger-row{padding:7px 0;}
 html .inv-sheet-v2 .inv-summary-section #calc-summary .inv-sum-tertiary .name,
 html .inv-sheet-v2 .inv-summary-section #calc-summary .inv-sum-tertiary .amount,
@@ -1170,8 +1170,8 @@ html .inv-sheet-v2 .inv-row-buyer .inv-row-input:focus{outline:2px solid var(--v
 html .inv-sheet-v2 .inv-items .inv-line{padding:12px 16px;border:0;border-bottom:0.5px solid rgba(60,60,67,0.12);border-radius:0;background:transparent;box-shadow:none;}
 html .inv-sheet-v2 .inv-items .inv-line:last-child{border-bottom:0;}
 html .inv-sheet-v2 .inv-qty-stepper{display:inline-flex;align-items:center;gap:6px;}
-html .inv-sheet-v2 .inv-qty-step{width:30px;height:30px;border:0;border-radius:999px;background:rgba(118,118,128,0.14);color:var(--vg-color-primary);font-size:18px;font-weight:500;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;}
-html .inv-sheet-v2 .inv-qty-step:active{background:rgba(118,118,128,0.26);}
+html .inv-sheet-v2 .inv-qty-step{width:30px;height:30px;border:0;border-radius:999px;background:var(--vg-color-primary, #007AFF);color:#fff;font-size:18px;font-weight:500;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;}
+html .inv-sheet-v2 .inv-qty-step:active{opacity:.75;}
 
 /* ---- فاکتور مرحلهٔ ۴: روش دریافت به‌صورت سگمنت iOS (لنز از ui-segmented.js) ---- */
 /* ios-seg is doubled on purpose: it must outrank the dark-mode .ios-seg.ios-seg rule. */
