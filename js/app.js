@@ -930,7 +930,7 @@ function formCustomerSectionHtml(cid, formType){
       <div class="inv-customer-card${customer?' is-selected':''}">
         <div class="inv-customer-name-row">
           <span class="inv-customer-selected-name inv-customer-name">${customer?esc(customer.name||'—'):'انتخاب مشتری…'}</span>
-          <span class="inv-customer-change-mark" aria-hidden="true">‹</span>
+          <span class="inv-customer-change-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m15 18-6-6 6-6"/></svg></span>
           <select id="form-customer-select" class="inv-customer-native-select" aria-label="${customer?'تغییر مشتری':'انتخاب مشتری'}"><option value="">انتخاب مشتری…</option>${formCustomerOptionsHtml(cid)}</select>
         </div>
         ${phone ? `<div class="inv-customer-phone-row"><a class="inv-customer-phone" href="tel:${esc(phoneHref)}" dir="ltr">${esc(phone)}</a></div>` : ''}
@@ -3744,7 +3744,7 @@ function openInvoiceForm(cid, editInv, opts){
     if(typeof bindNoPurchasePrompt === 'function') bindNoPurchasePrompt(cid);
 
     activateCollapsedRow = function(idx){
-      if(isNaN(idx) || idx === activeRowIndex) return;
+      if(isNaN(idx)) return;
       setActiveRow(idx);
       focusQtyForRow(idx);
     };
@@ -3792,8 +3792,11 @@ function openInvoiceForm(cid, editInv, opts){
       // taps open its product picker instead of creating another blank row.
       const emptyIdx = rows.findIndex(r=>!r.productId);
       if(emptyIdx >= 0){
-        activeRowIndex = emptyIdx;
-        openProductDrop(emptyIdx);
+        // Must go through setActiveRow(): a plain `activeRowIndex = ...` left the
+        // row without its is-active class (no re-render on this path), so the
+        // first product's collapsed row was out of sync with state.
+        setActiveRow(emptyIdx);
+        openProductDrop(activeRowIndex);
         return;
       }
       rows.push({productId:'', qty:1, price:0, discount:0});
@@ -3840,7 +3843,8 @@ function openInvoiceForm(cid, editInv, opts){
     function setActiveRow(idx){
       idx = parseInt(idx, 10);
       if(isNaN(idx) || idx < 0 || idx >= rows.length) return;
-      if(idx === activeRowIndex) return;
+      // No early return when idx === activeRowIndex: DOM classes are re-applied below,
+      // which is idempotent and keeps the DOM correct even if state and DOM ever diverge.
       if(prodDropOpenRow !== null) closeAllProductDrops();
 
       // A transient empty row is always appended by Add Item. Remove that
