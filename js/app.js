@@ -3324,7 +3324,7 @@ function openInvoiceForm(cid, editInv, opts){
       const rowLastAny = prod ? lastSaleAnyCustomer(prod.id) : null;
       const rowLastCustomer = prod ? lastSaleToCustomer(prod.id) : null;
       const rowIntelText = prod ? productIntelLine(prod.id) : '';
-      const priceDisp = (typeof formatLiveAmount==='function' && r.price) ? formatLiveAmount(String(r.price)) : (r.price||'');
+      const priceDisp = (typeof formatLiveAmount==='function' && r.price) ? formatLiveAmount(enToFaDigits(String(r.price))) : enToFaDigits(String(r.price||''));
       const label = prod ? esc(prod.name) : '';
       const lineAmt = (r.qty||0) * (r.price||0);
       let activeHtml = `
