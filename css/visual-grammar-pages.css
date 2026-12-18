@@ -1172,13 +1172,17 @@ html .inv-sheet-v2 .inv-row-buyer .inv-row-input:focus{outline:2px solid var(--v
 /* ---- فاکتور مرحلهٔ ۳: اقلام به‌صورت ردیف iOS با استپر تعداد و حذف ---- */
 html .inv-sheet-v2 .inv-items .inv-line{padding:12px 16px;border:0;border-bottom:0.5px solid rgba(60,60,67,0.12);border-radius:0;background:transparent;box-shadow:none;}
 html .inv-sheet-v2 .inv-items .inv-line:last-child{border-bottom:0;}
-html .inv-sheet-v2 .inv-qty-stepper{display:flex;align-items:center;justify-content:space-between;gap:4px;height:44px;padding:0 4px;box-sizing:border-box;border-radius:12px;background:rgba(118,118,128,0.12);}
-html .inv-sheet-v2 .inv-qty-stepper .inv-mini-input{flex:1 1 auto;width:auto;min-width:0;height:40px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;text-align:center;font-size:17px;font-weight:600;}
+html .inv-sheet-v2 .inv-qty-stepper{display:flex;align-items:center;justify-content:space-between;gap:0;height:38px;padding:0;box-sizing:border-box;border-radius:999px;background:rgba(118,118,128,0.12);}
+html .inv-sheet-v2 .inv-qty-stepper .inv-mini-input{flex:1 1 auto;width:auto;min-width:0;height:38px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;text-align:center;font-size:17px;font-weight:600;}
 html .sheet.inv-sheet-host .inv-qty-stepper .inv-mini-input:focus{border:0;box-shadow:none;}
-html .inv-sheet-v2 .inv-qty-step{width:40px;height:40px;border:0;border-radius:999px;background:transparent;color:var(--vg-color-primary, #007AFF);font-size:24px;font-weight:400;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;}
+html .inv-sheet-v2 .inv-qty-step{position:relative;flex:0 0 40px;width:40px;height:38px;border:0;border-radius:0;background:transparent;color:var(--vg-color-primary, #007AFF);font-size:22px;font-weight:400;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;}
 html .inv-sheet-v2 .inv-qty-step:active{opacity:.45;}
-html .inv-sheet-v2 .inv-price-box{flex:1 1 auto;display:flex;align-items:center;gap:6px;height:44px;padding:0 12px;box-sizing:border-box;border-radius:12px;background:rgba(118,118,128,0.12);}
-html .inv-sheet-v2 .inv-price-box .inv-mini-input{flex:1 1 auto;width:auto;min-width:0;height:40px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;text-align:right;font-size:17px;font-weight:600;}
+html .inv-sheet-v2 .inv-qty-step:first-child::after,
+html .inv-sheet-v2 .inv-qty-step:last-child::after{content:'';position:absolute;top:25%;bottom:25%;width:.5px;background:var(--vg-color-divider);pointer-events:none;}
+html .inv-sheet-v2 .inv-qty-step:first-child::after{inset-inline-end:0;}
+html .inv-sheet-v2 .inv-qty-step:last-child::after{inset-inline-start:0;}
+html .inv-sheet-v2 .inv-price-box{flex:1 1 auto;display:flex;align-items:center;gap:6px;height:38px;padding:0 14px;box-sizing:border-box;border-radius:999px;background:rgba(118,118,128,0.12);}
+html .inv-sheet-v2 .inv-price-box .inv-mini-input{flex:1 1 auto;width:auto;min-width:0;height:38px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;text-align:center;font-size:17px;font-weight:600;}
 html .sheet.inv-sheet-host .inv-price-box .inv-mini-input:focus{border:0;box-shadow:none;}
 html .inv-sheet-v2 .inv-price-box .inv-line-unit{flex:0 0 auto;font-size:13px;}
 
