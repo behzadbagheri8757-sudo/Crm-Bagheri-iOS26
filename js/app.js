@@ -3330,17 +3330,22 @@ function openInvoiceForm(cid, editInv, opts){
       let activeHtml = `
         <div class="inv-line-main">
           <input type="text" class="row-product-search inv-line-name" data-row="${idx}" placeholder="انتخاب کالا..." autocomplete="off" readonly value="${label}" inputmode="none" aria-label="${prod?'تغییر کالا':'انتخاب کالا'}">
+           <span class="inv-line-head-amount" style="display:${prod?'':'none'}">${toman(lineAmt)} ت</span>
           ${rows.length>1?`<button type="button" class="inv-line-del row-del" data-row="${idx}" title="حذف این قلم" aria-label="حذف این قلم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`:''}
           <span class="inv-line-chevron" data-row="${idx}" aria-hidden="true" style="display:${prod?'none':''}">›</span>
           <div class="prod-drop" data-row="${idx}" hidden></div>
         </div>
         <div class="inv-line-sub" data-row="${idx}" style="display:${prod?'flex':'none'}">
-          <span class="inv-line-qtyrate">
-            <span class="inv-qty-stepper"><button type="button" class="inv-qty-step" data-row="${idx}" data-step="1" aria-label="اضافه کردن تعداد">+</button><input type="text" inputmode="decimal" data-row="${idx}" class="row-qty inv-mini-input" aria-label="تعداد" value="${enToFaDigits(fmtQtyDisplay(r.qty||0))}"><button type="button" class="inv-qty-step" data-row="${idx}" data-step="-1" aria-label="کم کردن تعداد">−</button></span>
-            <span class="inv-line-x">×</span>
-            <input type="text" inputmode="decimal" data-row="${idx}" class="row-price inv-mini-input inv-mini-input-price" aria-label="قیمت واحد" value="${esc(String(priceDisp))}">
-            <span class="inv-line-unit">ت</span>
-          </span>
+          <div class="inv-line-qtyrate inv-line-fields">
+            <div class="inv-line-field">
+              <span class="inv-line-field-label">تعداد</span>
+              <span class="inv-qty-stepper"><button type="button" class="inv-qty-step" data-row="${idx}" data-step="1" aria-label="اضافه کردن تعداد">+</button><input type="text" inputmode="decimal" data-row="${idx}" class="row-qty inv-mini-input" aria-label="تعداد" value="${enToFaDigits(fmtQtyDisplay(r.qty||0))}"><button type="button" class="inv-qty-step" data-row="${idx}" data-step="-1" aria-label="کم کردن تعداد">−</button></span>
+            </div>
+            <div class="inv-line-field">
+              <span class="inv-line-field-label">قیمت واحد</span>
+              <span class="inv-price-box"><input type="text" inputmode="decimal" data-row="${idx}" class="row-price inv-mini-input inv-mini-input-price" aria-label="قیمت واحد" value="${esc(String(priceDisp))}"><span class="inv-line-unit">ت</span></span>
+            </div>
+          </div>
         </div>
         <div class="inv-line-avg-cost${prod && (r.price||0) < rowFifo?' is-below':''}" data-row="${idx}" style="display:${prod?'block':'none'}">${prod?`میانگین خرید: ${toman(rowFifo)} ت`:''}</div>
         <div class="inv-line-intel" data-row="${idx}"${rowIntelText?'':' hidden'}>${esc(rowIntelText)}</div>
