@@ -695,16 +695,16 @@
       '<div class="dashboard-shell">' +
       '<div class="dashboard-eyebrow">مرکز فرماندهی روزانه</div>' +
       alertBar +
-      namedOneOffConversions +
-      commitmentsGroupHtml() +
       todaySnapshot +
       targetHtml(metrics) +
 
-      /* A — Today's Focus */
+      /* A — Today's Focus: actions before secondary operational summaries. */
       '<div class="dash-focus">' +
         '<div class="dash-focus-actions">' + focusActions + '</div>' +
       '</div>' +
       watchSummary +
+      namedOneOffConversions +
+      commitmentsGroupHtml() +
 
       /* B — Financial Health (same metrics; stacked rows for mobile) */
       '<div class="dashboard-block dash-health">' +
