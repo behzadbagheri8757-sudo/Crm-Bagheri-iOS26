@@ -6,7 +6,8 @@
   "scripts": {
     "test:logic": "node --test tests/integrated-alert-policy.test.js tests/intelligence-group-a.test.js",
     "test:ui": "playwright test",
-    "test:all": "npm run test:logic && npm run test:ui"
+    "test:all": "npm run test:logic && npm run test:ui",
+    "test:ui:sheet": "playwright test tests/ui/sheet-interactions.spec.js"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.2",
