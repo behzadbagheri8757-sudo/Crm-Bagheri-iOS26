@@ -1,0 +1,15 @@
+{
+  "name": "bagheri-crm-ui-audit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Automated UI and iOS-oriented quality checks for BAGHERI CRM",
+  "scripts": {
+    "test:logic": "node --test tests/integrated-alert-policy.test.js tests/intelligence-group-a.test.js",
+    "test:ui": "playwright test",
+    "test:all": "npm run test:logic && npm run test:ui"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
+    "@playwright/test": "^1.55.0"
+  }
+}
