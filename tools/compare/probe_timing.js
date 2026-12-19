@@ -1,0 +1,18 @@
+const fs=require('fs'),path=require('path'),vm=require('vm');
+const [,,srcDir,backupPath,ASOF]=process.argv;
+const backup=JSON.parse(fs.readFileSync(backupPath,'utf8'));
+const store=Object.create(null);
+const I=backup.intelligence||{}; const occ={}; for(const r of (I.occurrences||[])) occ[r.key]=r.dates||[];
+store['bagheri_intelligence_occurrences']=JSON.stringify(occ);
+const sb={console:{log(){},warn(){},info(){},debug(){},error(){}},Date,Math,JSON,Object,Array,Set,Map,Number,String,Boolean,RegExp,Error,Promise,Symbol,parseInt,parseFloat,isFinite,isNaN,setTimeout:()=>0,clearTimeout(){},localStorage:{getItem:k=>(k in store?store[k]:null),setItem:(k,v)=>{store[k]=String(v)},removeItem(k){delete store[k]}},data:backup,todayISO:()=>ASOF,navigator:{userAgent:'node'}};
+sb.global=sb; const ctx=vm.createContext(sb);
+['js/computation-bank.js','js/calc.js','js/intelligence/persistence.js','js/intelligence/feedback.js','js/intelligence/baseline_manager.js','js/intelligence/seasonality.js','js/intelligence/interpretation.js','js/intelligence/signals.js','js/intelligence/sku_intelligence.js','js/intelligence/risk.js','js/intelligence/priority.js','js/intelligence/action.js','js/intelligence/ack.js','js/intelligence/watch_lifecycle.js'].forEach(r=>vm.runInContext(fs.readFileSync(path.join(srcDir,r),'utf8'),ctx,{filename:r}));
+vm.runInContext(`var __c=createComputationContext({data:data,asOfDate:'${ASOF}'});`,ctx);
+console.log(vm.runInContext(`(function(){ var out={pairs:0, oldGatePass:0, newGatePass:0, changed:[], delayWouldFireOld:0, delayWouldFireNew:0};
+ (data.customers||[]).forEach(function(c){ var map=_aggregatePairMapForTest(c.id,__c)||{}; Object.keys(map).forEach(function(k){ var p=map[k]; if(!p||!p.purchases) return; out.pairs++;
+   var h=_computeBaselineForTest(p.purchases, null);
+   var oldOk = h.purchaseCount>=SKU_PARAMS.minimumPurchaseCountForTiming && h.typicalCycle!=null && h.typicalCycle>0;
+   var newOk = h.distinctDays>=SKU_PARAMS.minimumPurchaseCountForTiming && h.intervals.length>=2 && h.typicalCycle!=null && h.typicalCycle>0;
+   if(oldOk) out.oldGatePass++; if(newOk) out.newGatePass++;
+   if(oldOk!==newOk) out.changed.push([c.id, p.productId, h.purchaseCount, h.distinctDays, h.intervals.length]);
+ }); }); out.changed=out.changed.slice(0,20); return JSON.stringify(out); })()`,ctx));
