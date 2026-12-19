@@ -52,6 +52,7 @@ html[data-theme="dark"] .more-sheet-item-ico{background:rgba(90,169,240,.14);col
 html[data-theme="dark"] .more-sheet-item.active .more-sheet-item-ico{background:rgba(90,169,240,.20);}
 html[data-theme="dark"] .more-sheet-item-chevron{color:var(--vg-color-text-muted);}
 html[data-theme="dark"] .card,
+html[data-theme="dark"] .dash-health-row,
 
 html[data-theme="dark"] .dash-activity-section,
 html[data-theme="dark"] .cust-summary,
@@ -129,6 +130,7 @@ html[data-theme="dark"] .inv-discount-type{background:rgba(255,255,255,.07);}
 html[data-theme="dark"] .inv-discount-type-btn.is-active{background:var(--vg-color-surface);color:var(--vg-color-primary);box-shadow:0 1px 4px rgba(0,0,0,.28);}
 html[data-theme="dark"] .inv-line-avg-cost{background:rgba(255,255,255,.06);color:var(--vg-color-text-secondary);}
 html[data-theme="dark"] .inv-line-avg-cost.is-below{background:var(--vg-color-danger-soft);color:var(--vg-color-danger);}
+html[data-theme="dark"] .dashboard-eyebrow{color:var(--vg-color-text-muted);}
 html[data-theme="dark"] button.app-back{background:rgba(255,255,255,.08);}
 html[data-theme="dark"] .prod-drop-ico{background:var(--vg-color-primary-soft);}
 html[data-theme="dark"] .inv-line-market-details summary{color:var(--vg-color-text-secondary);}
@@ -201,6 +203,7 @@ html[data-theme="dark"] .dash-glass-capsule[data-open="true"]{box-shadow:var(--v
 html[data-theme="dark"] .bottom-nav-item.active .bn-ico,
 html[data-theme="dark"] .bottom-nav-item.active .bn-ico .app-icon{color:var(--vg-color-primary);}
 html[data-theme="dark"] .card,
+html[data-theme="dark"] .dash-health-row,
 
 html[data-theme="dark"] .dash-activity-section,
 html[data-theme="dark"] .cust-summary,
