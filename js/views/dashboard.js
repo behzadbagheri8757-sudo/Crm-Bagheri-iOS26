@@ -38,7 +38,6 @@
   }
 
   function quickActionsHtml() {
-    const gameShortcut = '<a class="section-action" href="#/game">بازی فروش ←</a>';
     function qaIco(name) {
       const paths = {
         invoice: '<path d="M7 3.75h7l4 4v12.5H7z"/><path d="M14 3.75v4h4M9.5 12h6M9.5 15.5h6"/>',
@@ -48,10 +47,7 @@
       };
       return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (paths[name] || '') + '</svg>';
     }
-    return '<div class="dashboard-block dash-quick-actions-block">' +
-      '<div class="dashboard-block-head dash-quick-actions-head">' + gameShortcut + '</div>' +
-    '</div>' +
-    '<div class="dash-quick-actions-dock" aria-label="اقدامات سریع">' +
+    return '<div class="dash-quick-actions-dock" aria-label="اقدامات سریع">' +
       '<div class="dash-qa-overlay" aria-hidden="true"></div>' +
       '<div class="dash-glass-capsule" data-open="false">' +
         '<button type="button" class="dash-glass-trigger" aria-label="اقدام سریع" aria-haspopup="menu" aria-expanded="false" aria-controls="dash-glass-actions">' +
@@ -594,8 +590,6 @@
       var fill = Math.max(0, Math.min(100, p));
       return '<div class="bp-target-capsule" role="progressbar" aria-label="پیشرفت فروش ماه ' + enToFaDigits(String(p)) + ' درصد" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(fill) + '">' +
         '<span class="bp-cap-liquid" style="--fill:' + fill + '%">' +
-          '<svg class="bp-cap-wave" viewBox="0 0 240 20" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 10 Q30 2 60 10 T120 10 T180 10 T240 10 V20 H0 Z"/></svg>' +
-          '<i class="bp-cap-bubble b1"></i><i class="bp-cap-bubble b2"></i><i class="bp-cap-bubble b3"></i>' +
         '</span>' +
       '</div>' +
       '';
@@ -693,18 +687,18 @@
 
     root.innerHTML =
       '<div class="dashboard-shell">' +
-      '<div class="dashboard-eyebrow">مرکز فرماندهی روزانه</div>' +
       alertBar +
+      namedOneOffConversions +
+      commitmentsGroupHtml() +
+      visitPlanBlockHtml() +
       todaySnapshot +
       targetHtml(metrics) +
 
-      /* A — Today's Focus: actions before secondary operational summaries. */
+      /* A — Today's Focus */
       '<div class="dash-focus">' +
         '<div class="dash-focus-actions">' + focusActions + '</div>' +
       '</div>' +
       watchSummary +
-      namedOneOffConversions +
-      commitmentsGroupHtml() +
 
       /* B — Financial Health (same metrics; stacked rows for mobile) */
       '<div class="dashboard-block dash-health">' +
@@ -754,15 +748,18 @@
     return typeof DeliveryPromises !== 'undefined' ? DeliveryPromises.pendingAll().filter(function(p){return dashboardVisibleCustomerById(p.customerId);}).length : 0;
   }
   function commitmentsGroupHtml() {
-    var visit = typeof VisitPlanUI !== 'undefined' ? (VisitPlanUI.dashboardHtml() || '') : '';
-    return '<div class="dashboard-block-head"><div class="dash-section-label"><span>تعهدات و پیگیری‌ها</span></div></div>' +
-      '<section class="dash-commitments">' +
+    return '<section class="dash-commitments">' +
+      '<div class="dashboard-block-head"><div class="dash-section-label"><span>تعهدات و پیگیری‌ها</span></div></div>' +
       '<div class="cm-cards">' +
         commitmentCard('payment', 'وعده‌های پرداخت', openPaymentCount()) +
         commitmentCard('delivery', 'قول‌های تحویل', openDeliveryCount()) +
       '</div>' +
-      visit +
-      '</section>';
+    '</section>';
+  }
+  /* Planned visits are their own block (not inside the commitments card). */
+  function visitPlanBlockHtml() {
+    var visit = typeof VisitPlanUI !== 'undefined' ? (VisitPlanUI.dashboardHtml() || '') : '';
+    return visit ? '<section class="dash-visits">' + visit + '</section>' : '';
   }
 
   function namedOneOffConversionHtml(){
