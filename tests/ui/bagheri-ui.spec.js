@@ -65,10 +65,10 @@ test('primary tab navigation opens customers and reports', async ({ page }) => {
   await openApp(page);
   await page.locator('#bottom-nav a[data-spa-path="/customers"]').click();
   await expect(page).toHaveURL(url => url.hash === '#/customers');
-  await expect(page.locator('#main')).not.toBeEmpty();
+  await expect(page.locator('body > main#main')).not.toBeEmpty();
   await page.locator('#bottom-nav a[data-spa-path="/reports"]').click();
   await expect(page).toHaveURL(url => url.hash === '#/reports');
-  await expect(page.locator('#main')).not.toBeEmpty();
+  await expect(page.locator('body > main#main')).not.toBeEmpty();
 });
 
 test('quick action menu opens and exposes menu items', async ({ page }) => {
