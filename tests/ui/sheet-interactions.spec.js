@@ -141,9 +141,25 @@ test.describe('BAGHERI Sheet Interaction Audit — isolated', () => {
       await expect(sizeButton).toHaveAttribute('aria-expanded', 'false');
       await expect.poll(() => page.evaluate(() => document.body.classList.contains('ds-open'))).toBe(true);
       screenshots.push(await captureVisibleSheet(page, test.info(), scenario, 'compact-open'));
-    });
+    });    await test.step('4. Expand and return to compact', async () => {
+      console.log('DETENT DIAGNOSTICS:', await page.evaluate(() => {
+        const b = document.querySelector('#detentRoot .ds-size');
+        const r = b.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        const y = r.top + r.height / 2;
+        const el = document.elementFromPoint(x, y);
 
-    await test.step('4. Expand and return to compact', async () => {
+        return {
+          state: DetentSheet.state(),
+          detent: DetentSheet.detent(),
+          buttonVisible: !!(r.width && r.height),
+          buttonRect: { x, y, width: r.width, height: r.height },
+          topElement: el?.className || el?.tagName,
+          receivesPointer: el === b || b.contains(el),
+          disabled: b.disabled
+        };
+      }));
+
       await sizeButton.click();
       await expect(sheet).toHaveAttribute('data-detent', 'expanded');
       await expect(sizeButton).toHaveAttribute('aria-expanded', 'true');
