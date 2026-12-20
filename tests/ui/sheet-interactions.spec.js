@@ -84,6 +84,61 @@ function writeScenarioRecord(info, scenario, status, extra = {}) {
   return record;
 }
 
+/* ---------- diagnostics for pointer-targeted interactions ----------
+   Called only after a click has already failed. It never retries, never
+   forces, and rethrows the original Playwright error so its message and
+   stack survive unchanged. */
+async function collectPointerDiagnostics(page, selector) {
+  return page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return { selector: sel, found: false };
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const hit = document.elementFromPoint(cx, cy);
+    const sheet = document.querySelector('#detentRoot .ds-sheet');
+    return {
+      selector: sel,
+      found: true,
+      rect: { x: r.x, y: r.y, width: r.width, height: r.height },
+      hitPoint: { x: cx, y: cy },
+      hitElement: hit ? (hit.className || hit.tagName) : null,
+      hitIsTargetOrDescendant: !!hit && (hit === el || el.contains(hit)),
+      computed: {
+        position: cs.position, clipPath: cs.clipPath, pointerEvents: cs.pointerEvents,
+        visibility: cs.visibility, opacity: cs.opacity, zIndex: cs.zIndex,
+        width: cs.width, height: cs.height, transform: cs.transform
+      },
+      sheet: sheet ? {
+        className: sheet.className, detent: sheet.getAttribute('data-detent'),
+        inlineTransform: sheet.style.transform, inert: sheet.hasAttribute('inert')
+      } : null,
+      detentState: typeof DetentSheet !== 'undefined' ? DetentSheet.state() : null,
+      detentValue: typeof DetentSheet !== 'undefined' ? DetentSheet.detent() : null,
+      bodyClassName: document.body.className,
+      rootClassName: document.getElementById('detentRoot')?.className || null
+    };
+  }, selector);
+}
+
+async function clickWithDiagnostics(page, testInfo, locator, selector, label) {
+  try {
+    await locator.click();
+  } catch (error) {
+    const diagnostics = await collectPointerDiagnostics(page, selector)
+      .catch(e => ({ diagnosticsError: String(e) }));
+    await testInfo.attach(`${safeName(label)}-diagnostics.json`, {
+      body: JSON.stringify(diagnostics, null, 2), contentType: 'application/json'
+    });
+    await testInfo.attach(`${safeName(label)}-failure.png`, {
+      body: await page.screenshot({ animations: 'disabled', type: 'png' }).catch(() => Buffer.alloc(0)),
+      contentType: 'image/png'
+    });
+    throw error;
+  }
+}
+
 test.afterEach(async ({ page }, info) => {
   const paths = reportPaths(info, info.title);
   // Successful scenarios write their own record only after all assertions pass.
@@ -116,20 +171,29 @@ test.afterEach(async ({ page }, info) => {
 });
 
 test.describe('BAGHERI Sheet Interaction Audit — isolated', () => {
-  test('Customer Detent Sheet opens, changes detent, closes and restores page', async ({ page }) => {
-    const scenario = test.info().title;
+  test('Customer Detent Sheet opens, changes detent, closes and restores page', async ({ page }, testInfo) => {
+    const scenario = testInfo.title;
     const runtimeErrors = await test.step('1. Bootstrap isolated customers route', async () =>
       openAuditRoute(page, '/customers')
     );
     const customerRow = page.locator('[data-open-customer="qa-customer-1"]');
     const root = page.locator('#detentRoot');
     const sheet = page.locator('#detentRoot .ds-sheet');
+    // The pointer-visible expand gesture is a tap on the handle (documented in
+    // js/ui-detent-sheet.js onSheetUp). #detentRoot .ds-size is the accessible
+    // control: it carries .ds-sr, so it is 1x1px and clipped by design and is
+    // activated by keyboard/AT, never by pointer.
+    const handle = page.locator('#detentRoot .ds-handle-zone');
     const sizeButton = page.locator('#detentRoot .ds-size');
+    const closeButton = page.locator('#detentRoot .ds-close');
     const screenshots = [];
+    let scrollBefore = null;
 
     await test.step('2. Open Quick View from the actual customer row', async () => {
       await expect(customerRow).toBeVisible();
-      await customerRow.click();
+      scrollBefore = await page.evaluate(() => window.scrollY);
+      await clickWithDiagnostics(page, testInfo, customerRow,
+        '[data-open-customer="qa-customer-1"]', 'open customer row');
       await expect(root).toHaveClass(/is-shown/);
       await expect(sheet).toBeVisible();
     });
@@ -140,47 +204,66 @@ test.describe('BAGHERI Sheet Interaction Audit — isolated', () => {
       await expect(page.locator('#detentRoot .ds-title')).toContainText('مشتری آزمایشی تعامل');
       await expect(sizeButton).toHaveAttribute('aria-expanded', 'false');
       await expect.poll(() => page.evaluate(() => document.body.classList.contains('ds-open'))).toBe(true);
-      screenshots.push(await captureVisibleSheet(page, test.info(), scenario, 'compact-open'));
-    });    await test.step('4. Expand and return to compact', async () => {
-      console.log('DETENT DIAGNOSTICS:', await page.evaluate(() => {
-        const b = document.querySelector('#detentRoot .ds-size');
-        const r = b.getBoundingClientRect();
-        const x = r.left + r.width / 2;
-        const y = r.top + r.height / 2;
-        const el = document.elementFromPoint(x, y);
-
-        return {
-          state: DetentSheet.state(),
-          detent: DetentSheet.detent(),
-          buttonVisible: !!(r.width && r.height),
-          buttonRect: { x, y, width: r.width, height: r.height },
-          topElement: el?.className || el?.tagName,
-          receivesPointer: el === b || b.contains(el),
-          disabled: b.disabled
-        };
-      }));
-
-      await sizeButton.click();
-      await expect(sheet).toHaveAttribute('data-detent', 'expanded');
-      await expect(sizeButton).toHaveAttribute('aria-expanded', 'true');
-      await sizeButton.click();
-      await expect(sheet).toHaveAttribute('data-detent', 'compact');
+      screenshots.push(await captureVisibleSheet(page, testInfo, scenario, 'compact-open'));
     });
 
-    await test.step('5. Close Quick View and verify page restoration', async () => {
-      await page.locator('#detentRoot .ds-close').click();
+    await test.step('4. Expand and collapse with the visible handle gesture (pointer)', async () => {
+      await expect(handle).toBeVisible();
+      await clickWithDiagnostics(page, testInfo, handle,
+        '#detentRoot .ds-handle-zone', 'handle tap to expand');
+      await expect(sheet).toHaveAttribute('data-detent', 'expanded');
+      await expect(sizeButton).toHaveAttribute('aria-expanded', 'true');
+      await expect(sizeButton).toHaveAttribute('aria-label', 'کوچک‌تر کردن پنجره');
+      await expect.poll(() => page.evaluate(() => DetentSheet.detent())).toBe('expanded');
+
+      await clickWithDiagnostics(page, testInfo, handle,
+        '#detentRoot .ds-handle-zone', 'handle tap to compact');
+      await expect(sheet).toHaveAttribute('data-detent', 'compact');
+      await expect(sizeButton).toHaveAttribute('aria-expanded', 'false');
+      await expect.poll(() => page.evaluate(() => DetentSheet.detent())).toBe('compact');
+    });
+
+    await test.step('5. Expand and collapse with the accessible size control (keyboard)', async () => {
+      // Keyboard activation of the native <button> fires the same click handler
+      // without relying on pointer hit-testing (the button is visually hidden).
+      await sizeButton.focus();
+      await expect(sizeButton).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(sheet).toHaveAttribute('data-detent', 'expanded');
+      await expect(sizeButton).toHaveAttribute('aria-expanded', 'true');
+
+      await page.keyboard.press('Enter');
+      await expect(sheet).toHaveAttribute('data-detent', 'compact');
+      await expect(sizeButton).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    await test.step('6. Close Quick View and verify page restoration', async () => {
+      await clickWithDiagnostics(page, testInfo, closeButton,
+        '#detentRoot .ds-close', 'close button');
       await expect.poll(() => page.evaluate(() => DetentSheet.state())).toBe('closed');
       await expect.poll(() => page.evaluate(() => document.body.classList.contains('ds-open'))).toBe(false);
       await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).position)).not.toBe('fixed');
+      await expect.poll(() => page.evaluate(() => document.body.style.top)).toBe('');
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+      await expect(root).toHaveClass(/is-closed/);
+      await expect(sheet).toHaveAttribute('inert', '');
       await expect(customerRow).toBeVisible();
     });
 
-    await test.step('6. Verify no runtime errors and record PASS', async () => {
+    await test.step('7. Verify underlying page is interactive again and record PASS', async () => {
+      // Hit-test the real customer row: it must be the topmost element and must
+      // not sit inside the (now closed) detent root.
+      await expect.poll(() => page.evaluate(() => {
+        const row = document.querySelector('[data-open-customer="qa-customer-1"]');
+        const r = row.getBoundingClientRect();
+        const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!el && !!el.closest('[data-open-customer="qa-customer-1"]') && !el.closest('#detentRoot');
+      })).toBe(true);
       expect(runtimeErrors).toEqual([]);
-      writeScenarioRecord(test.info(), scenario, 'PASS', {
+      writeScenarioRecord(testInfo, scenario, 'PASS', {
         route: '/customers', architecture: 'Customer Quick View / DetentSheet',
-        trigger: 'Customer row [data-open-customer] click', screenshots,
-        assertions: ['Actual customer row opens Quick View', 'Initial compact detent', 'compact → expanded → compact', 'aria-expanded synchronization', 'aria-modal=false', 'close returns state to closed', 'body scroll lock released', 'underlying customer list remains visible'],
+        trigger: 'Customer row [data-open-customer] click; handle tap; keyboard on .ds-size; .ds-close click', screenshots,
+        assertions: ['Actual customer row opens Quick View', 'Initial compact detent', 'Handle tap compact → expanded → compact', 'Keyboard activation of accessible size control expanded → compact', 'aria-expanded synchronization', 'aria-modal=false', 'close returns state to closed', 'body scroll lock released and scrollY restored', 'underlying customer row hit-testable after close', 'underlying customer list remains visible'],
         runtimeErrors, dataIsolation: 'verified: in-memory QA Map; no production IndexedDB access'
       });
     });
