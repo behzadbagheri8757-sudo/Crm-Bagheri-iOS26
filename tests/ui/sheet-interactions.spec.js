@@ -96,7 +96,10 @@ test.afterEach(async ({ page }, info) => {
   }
 
   const status = info.status === 'skipped' ? 'BLOCKED' : (info.status === 'passed' ? 'PASS' : 'FAIL');
-  const route = info.title.includes('Customer') ? '/customers'
+  const route = info.title.includes('Dashboard Quick Action') ? '/dashboard'
+    : info.title.includes('Customer detail') ? '/customer?id=qa-customer-1'
+    : info.title.includes('Customer Detent') ? '/customers'
+    : info.title.includes('Invoices header') ? '/invoices'
     : info.title.includes('Invoice') ? '/invoices'
     : info.title.includes('Calendar') ? '/settings'
     : info.title.includes('More') ? '/dashboard' : null;
@@ -152,8 +155,8 @@ test.describe('BAGHERI Sheet Interaction Audit — isolated', () => {
     });
   });
 
-  test('Invoice customer-first sheet and nested product picker open and dismiss without saving', async ({ page }) => {
-    const runtimeErrors = await openAuditRoute(page, '/invoices');
+  test('Dashboard Quick Action → invoice → customer → product picker opens and dismisses without saving', async ({ page }) => {
+    const runtimeErrors = await openAuditRoute(page, '/dashboard');
     const scenario = test.info().title;
     const before = await page.evaluate(() => ({
       customers: data.customers.length, products: data.products.length,
@@ -161,9 +164,14 @@ test.describe('BAGHERI Sheet Interaction Audit — isolated', () => {
     }));
     expect(before).toEqual({ customers: 1, products: 1, invoices: 0, payments: 0, checks: 0 });
 
-    const fab = page.locator('#fab');
-    await expect(fab).toBeVisible();
-    await fab.click();
+    const capsule = page.locator('.dash-glass-capsule');
+    await expect(capsule).toBeVisible();
+    await capsule.locator('.dash-glass-trigger').click();
+    await expect(capsule).toHaveAttribute('data-open', 'true');
+    const invoiceAction = capsule.locator('[data-qa="invoice"]');
+    await expect(invoiceAction).toBeVisible();
+    await invoiceAction.click();
+
     const host = page.locator('#modalRoot .sheet.inv-sheet-host');
     await expect(host).toBeVisible();
     await expect(host).toHaveAttribute('role', 'dialog');
@@ -184,7 +192,6 @@ test.describe('BAGHERI Sheet Interaction Audit — isolated', () => {
     await picker.locator('#inv-picker-back').click();
     await expect(picker).toHaveCount(0);
     await expect(page.locator('#modalRoot .inv-sheet-v2')).toBeVisible();
-
     await page.locator('#modalRoot #inv-cancel').click();
     await expect.poll(() => page.locator('#modalRoot').innerText()).toBe('');
     await expect.poll(() => page.evaluate(() => document.body.classList.contains('modal-open'))).toBe(false);
@@ -196,9 +203,86 @@ test.describe('BAGHERI Sheet Interaction Audit — isolated', () => {
     expect(runtimeErrors).toEqual([]);
 
     writeScenarioRecord(test.info(), scenario, 'PASS', {
-      route: '/invoices', architecture: 'Generic invoice modal + nested product picker',
-      trigger: 'Invoices FAB → customer select → Add row', screenshots,
-      assertions: ['Customer-first invoice sheet opens', 'Selecting customer renders invoice form in same host', 'Product picker opens through Add row', 'Picker shows seeded product', 'Back closes only picker and preserves invoice form', 'Cancel closes invoice form', 'customer/product/invoice/payment/check counts unchanged'],
+      route: '/dashboard', architecture: 'Dashboard Quick Action → customer-first invoice sheet → nested product picker',
+      trigger: '.dash-glass-trigger → [data-qa="invoice"] → customer select → Add row', screenshots,
+      assertions: ['Quick Action capsule opens', 'Invoice menu item opens customer-first invoice sheet', 'Selecting QA customer activates invoice form in the same sheet', 'Add row opens nested product picker', 'Back closes only picker and preserves invoice form', 'Cancel closes invoice form', 'customer/product/invoice/payment/check counts unchanged'],
+      runtimeErrors, dataIsolation: 'verified: fresh BrowserContext + in-memory QA DB; no save action executed'
+    });
+  });
+
+  test('Customer detail invoice action opens a preselected invoice form without saving', async ({ page }) => {
+    const runtimeErrors = await openAuditRoute(page, '/customer?id=qa-customer-1');
+    const scenario = test.info().title;
+    const before = await page.evaluate(() => ({
+      customers: data.customers.length, products: data.products.length,
+      invoices: data.invoices.length, payments: data.payments.length, checks: data.checks.length
+    }));
+    expect(before).toEqual({ customers: 1, products: 1, invoices: 0, payments: 0, checks: 0 });
+
+    const invoiceAction = page.locator('#act-invoice');
+    await expect(invoiceAction).toBeVisible();
+    await invoiceAction.click();
+
+    const host = page.locator('#modalRoot .sheet.inv-sheet-host');
+    await expect(host).toBeVisible();
+    await expect(host.locator('.inv-sheet-v2')).toBeVisible();
+    await expect(host.locator('#form-customer-select')).toHaveValue('qa-customer-1');
+    await expect(host.locator('#add-row')).toBeVisible();
+    const screenshots = [await captureVisibleSheet(page, test.info(), scenario, 'customer-bound-invoice-open')];
+
+    await host.locator('#inv-cancel').click();
+    await expect.poll(() => page.locator('#modalRoot').innerText()).toBe('');
+    const after = await page.evaluate(() => ({
+      customers: data.customers.length, products: data.products.length,
+      invoices: data.invoices.length, payments: data.payments.length, checks: data.checks.length
+    }));
+    expect(after).toEqual(before);
+    expect(runtimeErrors).toEqual([]);
+
+    writeScenarioRecord(test.info(), scenario, 'PASS', {
+      route: '/customer?id=qa-customer-1', architecture: 'Customer detail → customer-bound invoice form',
+      trigger: '#act-invoice (ثبت فاکتور)', screenshots,
+      assertions: ['Customer detail loads QA customer', 'ثبت فاکتور opens invoice form directly', 'Customer selector is preselected to the current customer', 'Cancel closes the sheet', 'customer/product/invoice/payment/check counts unchanged'],
+      runtimeErrors, dataIsolation: 'verified: fresh BrowserContext + in-memory QA DB; no save action executed'
+    });
+  });
+
+  test('Invoices header Add opens customer-first invoice sheet and dismisses without saving', async ({ page }) => {
+    const runtimeErrors = await openAuditRoute(page, '/invoices');
+    const scenario = test.info().title;
+    const before = await page.evaluate(() => ({
+      customers: data.customers.length, products: data.products.length,
+      invoices: data.invoices.length, payments: data.payments.length, checks: data.checks.length
+    }));
+    expect(before).toEqual({ customers: 1, products: 1, invoices: 0, payments: 0, checks: 0 });
+
+    // #fab is intentionally hidden in v190; the visible header control forwards
+    // to the existing view FAB handler and is the real user-facing entry point.
+    const addButton = page.locator('header .hdr-add');
+    await expect(addButton).toBeVisible();
+    await addButton.click();
+
+    const host = page.locator('#modalRoot .sheet.inv-sheet-host');
+    await expect(host).toBeVisible();
+    await expect(host.locator('#form-customer-select')).toBeVisible();
+    const screenshots = [await captureVisibleSheet(page, test.info(), scenario, 'customer-first-open')];
+    await host.locator('#form-customer-select').selectOption('qa-customer-1');
+    await expect(host.locator('.inv-sheet-v2')).toBeVisible();
+    await expect(host.locator('#form-customer-select')).toHaveValue('qa-customer-1');
+    await host.locator('#inv-cancel').click();
+    await expect.poll(() => page.locator('#modalRoot').innerText()).toBe('');
+
+    const after = await page.evaluate(() => ({
+      customers: data.customers.length, products: data.products.length,
+      invoices: data.invoices.length, payments: data.payments.length, checks: data.checks.length
+    }));
+    expect(after).toEqual(before);
+    expect(runtimeErrors).toEqual([]);
+
+    writeScenarioRecord(test.info(), scenario, 'PASS', {
+      route: '/invoices', architecture: 'Invoices header Add → customer-first invoice sheet',
+      trigger: 'header .hdr-add → existing #fab.onclick → openAddInvoice()', screenshots,
+      assertions: ['Visible header Add control opens customer-first invoice sheet', 'Selecting QA customer activates invoice form', 'Cancel closes invoice form', 'customer/product/invoice/payment/check counts unchanged'],
       runtimeErrors, dataIsolation: 'verified: fresh BrowserContext + in-memory QA DB; no save action executed'
     });
   });
@@ -210,7 +294,12 @@ test.describe('BAGHERI Sheet Interaction Audit — isolated', () => {
       const host = document.createElement('div');
       host.id = 'sheet-audit-calendar-fixture';
       host.innerHTML = shamsiDateInputHTML('qa-calendar-date', '', { mode: 'calendar' });
-      document.body.appendChild(host);
+      const main = document.querySelector('main#main');
+      if (!main) throw new Error('Calendar audit fixture could not find main#main');
+      host.style.position = 'relative';
+      host.style.zIndex = '2';
+      host.style.padding = '12px';
+      main.prepend(host);
     });
     const field = page.locator('#sheet-audit-calendar-fixture [data-shamsi-field]');
     const hidden = page.locator('#sheet-audit-calendar-fixture [data-shamsi-hidden]');
