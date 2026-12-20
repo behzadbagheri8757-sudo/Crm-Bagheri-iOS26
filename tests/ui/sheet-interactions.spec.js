@@ -117,41 +117,56 @@ test.afterEach(async ({ page }, info) => {
 
 test.describe('BAGHERI Sheet Interaction Audit — isolated', () => {
   test('Customer Detent Sheet opens, changes detent, closes and restores page', async ({ page }) => {
-    const runtimeErrors = await openAuditRoute(page, '/customers');
     const scenario = test.info().title;
+    const runtimeErrors = await test.step('1. Bootstrap isolated customers route', async () =>
+      openAuditRoute(page, '/customers')
+    );
     const customerRow = page.locator('[data-open-customer="qa-customer-1"]');
-    await expect(customerRow).toBeVisible();
-    await customerRow.click();
-
     const root = page.locator('#detentRoot');
     const sheet = page.locator('#detentRoot .ds-sheet');
-    await expect(root).toHaveClass(/is-shown/);
-    await expect(sheet).toBeVisible();
-    await expect(sheet).toHaveAttribute('data-detent', 'compact');
-    await expect(sheet).toHaveAttribute('aria-modal', 'false');
-    await expect(page.locator('#detentRoot .ds-title')).toContainText('مشتری آزمایشی تعامل');
-    await expect(page.locator('#detentRoot .ds-size')).toHaveAttribute('aria-expanded', 'false');
-    await expect.poll(() => page.evaluate(() => document.body.classList.contains('ds-open'))).toBe(true);
-    const screenshots = [await captureVisibleSheet(page, test.info(), scenario, 'compact-open')];
+    const sizeButton = page.locator('#detentRoot .ds-size');
+    const screenshots = [];
 
-    await page.locator('#detentRoot .ds-size').click();
-    await expect(sheet).toHaveAttribute('data-detent', 'expanded');
-    await expect(page.locator('#detentRoot .ds-size')).toHaveAttribute('aria-expanded', 'true');
-    await page.locator('#detentRoot .ds-size').click();
-    await expect(sheet).toHaveAttribute('data-detent', 'compact');
+    await test.step('2. Open Quick View from the actual customer row', async () => {
+      await expect(customerRow).toBeVisible();
+      await customerRow.click();
+      await expect(root).toHaveClass(/is-shown/);
+      await expect(sheet).toBeVisible();
+    });
 
-    await page.locator('#detentRoot .ds-close').click();
-    await expect.poll(() => page.evaluate(() => DetentSheet.state())).toBe('closed');
-    await expect.poll(() => page.evaluate(() => document.body.classList.contains('ds-open'))).toBe(false);
-    await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).position)).not.toBe('fixed');
-    await expect(customerRow).toBeVisible();
-    expect(runtimeErrors).toEqual([]);
+    await test.step('3. Verify initial compact state and capture evidence', async () => {
+      await expect(sheet).toHaveAttribute('data-detent', 'compact');
+      await expect(sheet).toHaveAttribute('aria-modal', 'false');
+      await expect(page.locator('#detentRoot .ds-title')).toContainText('مشتری آزمایشی تعامل');
+      await expect(sizeButton).toHaveAttribute('aria-expanded', 'false');
+      await expect.poll(() => page.evaluate(() => document.body.classList.contains('ds-open'))).toBe(true);
+      screenshots.push(await captureVisibleSheet(page, test.info(), scenario, 'compact-open'));
+    });
 
-    writeScenarioRecord(test.info(), scenario, 'PASS', {
-      route: '/customers', architecture: 'Customer Quick View / DetentSheet',
-      trigger: 'Customer row [data-open-customer] click', screenshots,
-      assertions: ['Actual customer row opens Quick View', 'Initial compact detent', 'compact → expanded → compact', 'aria-expanded synchronization', 'aria-modal=false', 'close returns state to closed', 'body scroll lock released', 'underlying customer list remains visible'],
-      runtimeErrors, dataIsolation: 'verified: in-memory QA Map; no production IndexedDB access'
+    await test.step('4. Expand and return to compact', async () => {
+      await sizeButton.click();
+      await expect(sheet).toHaveAttribute('data-detent', 'expanded');
+      await expect(sizeButton).toHaveAttribute('aria-expanded', 'true');
+      await sizeButton.click();
+      await expect(sheet).toHaveAttribute('data-detent', 'compact');
+    });
+
+    await test.step('5. Close Quick View and verify page restoration', async () => {
+      await page.locator('#detentRoot .ds-close').click();
+      await expect.poll(() => page.evaluate(() => DetentSheet.state())).toBe('closed');
+      await expect.poll(() => page.evaluate(() => document.body.classList.contains('ds-open'))).toBe(false);
+      await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).position)).not.toBe('fixed');
+      await expect(customerRow).toBeVisible();
+    });
+
+    await test.step('6. Verify no runtime errors and record PASS', async () => {
+      expect(runtimeErrors).toEqual([]);
+      writeScenarioRecord(test.info(), scenario, 'PASS', {
+        route: '/customers', architecture: 'Customer Quick View / DetentSheet',
+        trigger: 'Customer row [data-open-customer] click', screenshots,
+        assertions: ['Actual customer row opens Quick View', 'Initial compact detent', 'compact → expanded → compact', 'aria-expanded synchronization', 'aria-modal=false', 'close returns state to closed', 'body scroll lock released', 'underlying customer list remains visible'],
+        runtimeErrors, dataIsolation: 'verified: in-memory QA Map; no production IndexedDB access'
+      });
     });
   });
 
