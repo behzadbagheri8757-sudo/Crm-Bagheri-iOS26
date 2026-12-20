@@ -1,46 +1,73 @@
 // BAGHERI v190 — isolated Sheet Interaction Audit.
-// This suite uses a fresh Playwright BrowserContext per test and a test-only
-// in-memory CRM store injected by the local audit server (?sheetAudit=1).
+// A test-only fixture is injected by tools/ui-audit/server.cjs before bootSpaShell().
+// All CRM data reads/writes in these tests stay in db.js's in-memory QA Map.
 'use strict';
 const { test, expect } = require('@playwright/test');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const LIVE_MAIN = 'body > main#main';
-const results = [];
+const REPORT_DIR = path.resolve(__dirname, '../../test-results/sheet-interaction-audit');
+
+function safeName(value) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'scenario';
+}
+function reportPaths(info, scenario) {
+  const key = `${info.project.name}-${safeName(scenario)}`;
+  return {
+    key,
+    json: path.join(REPORT_DIR, `scenario-${key}.json`)
+  };
+}
 
 async function openAuditRoute(page, route) {
   const runtimeErrors = [];
-  page.on('pageerror', e => runtimeErrors.push(String(e)));
+  page.on('pageerror', error => runtimeErrors.push(String(error)));
   await page.goto(`/index.html?sheetAudit=1#${route}`, { waitUntil: 'domcontentloaded' });
+
+  // Fail with the actual bootstrap error instead of timing out on an opaque
+  // boolean predicate. Also wait until loadData has populated the fixture.
+  await page.waitForFunction(() => {
+    return window.__sheetAuditSeeded === true || !!window.__sheetAuditSeedError;
+  }, null, { timeout: 15000 });
+  const bootstrap = await page.evaluate(() => ({
+    seeded: window.__sheetAuditSeeded === true,
+    error: window.__sheetAuditSeedError || null,
+    isolated: typeof isQaDbIsolationActive === 'function' && isQaDbIsolationActive()
+  }));
+  expect(bootstrap.seeded, `Sheet audit seed failed: ${bootstrap.error || 'seed flag is false'}`).toBe(true);
+  expect(bootstrap.isolated, 'QA database isolation must be active before app boot').toBe(true);
+
   await expect(page.locator(LIVE_MAIN)).toBeVisible({ timeout: 30000 });
   await page.waitForFunction(() => {
     const main = document.querySelector('body > main#main');
     return !!main && main.children.length > 0 && main.innerText.trim().length > 0;
   }, null, { timeout: 30000 });
-  await expect.poll(() => page.evaluate(() => window.__sheetAuditSeeded === true)).toBe(true);
-  await expect.poll(() => page.evaluate(() => isQaDbIsolationActive())).toBe(true);
+  await expect.poll(() => page.evaluate(() => ({
+    customers: typeof data !== 'undefined' ? data.customers.length : -1,
+    products: typeof data !== 'undefined' ? data.products.length : -1,
+    invoices: typeof data !== 'undefined' ? data.invoices.length : -1,
+    payments: typeof data !== 'undefined' ? data.payments.length : -1,
+    checks: typeof data !== 'undefined' ? data.checks.length : -1
+  })), { timeout: 15000 }).toEqual({ customers: 1, products: 1, invoices: 0, payments: 0, checks: 0 });
+
   return runtimeErrors;
 }
 
-async function attachScenarioEvidence(page, info, scenario, status, extra = {}) {
-  const dir = info.outputPath('sheet-interaction');
-  fs.mkdirSync(dir, { recursive: true });
-  const safe = scenario.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  const project = info.project.name;
-  const screenshot = path.join(dir, `${safe || 'scenario'}.png`);
-  if (page && !page.isClosed()) {
-    try {
-      await page.screenshot({ path: screenshot, fullPage: true, animations: 'disabled' });
-      await info.attach(`${safe}-screenshot`, { path: screenshot, contentType: 'image/png' });
-      const artifactDir = path.resolve(__dirname, '../../test-results/sheet-interaction-audit');
-      fs.mkdirSync(artifactDir, { recursive: true });
-      fs.copyFileSync(screenshot, path.join(artifactDir, `${project}-${safe || 'scenario'}.png`));
-    } catch (_) {}
-  }
+async function captureVisibleSheet(page, info, scenario, suffix) {
+  fs.mkdirSync(REPORT_DIR, { recursive: true });
+  const fileName = `${info.project.name}-${safeName(scenario)}${suffix ? `-${suffix}` : ''}.jpg`;
+  const filePath = path.join(REPORT_DIR, fileName);
+  await page.screenshot({ path: filePath, type: 'jpeg', quality: 78, fullPage: false, animations: 'disabled' });
+  return fileName;
+}
+
+function writeScenarioRecord(info, scenario, status, extra = {}) {
+  fs.mkdirSync(REPORT_DIR, { recursive: true });
+  const paths = reportPaths(info, scenario);
   const record = {
     scenario,
-    project,
+    project: info.project.name,
     route: extra.route || null,
     architecture: extra.architecture || null,
     trigger: extra.trigger || null,
@@ -48,33 +75,47 @@ async function attachScenarioEvidence(page, info, scenario, status, extra = {}) 
     assertions: extra.assertions || [],
     runtimeErrors: extra.runtimeErrors || [],
     dataIsolation: extra.dataIsolation || 'not-verified',
-    screenshot: `${project}-${safe || 'scenario'}.png`,
+    screenshots: extra.screenshots || [],
     durationMs: info.duration,
+    retry: info.retry,
     details: extra.details || null
   };
-  results.push(record);
-  const artifactDir = path.resolve(__dirname, '../../test-results/sheet-interaction-audit');
-  fs.mkdirSync(artifactDir, { recursive: true });
-  const fileKey = `${project}-${safe || 'scenario'}`;
-  fs.writeFileSync(path.join(artifactDir, `scenario-${fileKey}.json`), JSON.stringify(record, null, 2), 'utf8');
+  fs.writeFileSync(paths.json, JSON.stringify(record, null, 2), 'utf8');
+  return record;
 }
 
 test.afterEach(async ({ page }, info) => {
-  // The More sheet is intentionally marked BLOCKED below, not as a pass.
-  const scenario = info.title;
-  if (results.some(r => r.scenario === scenario)) return;
-  const status = info.status === 'passed' ? 'PASS' : (info.status === 'skipped' ? 'BLOCKED' : 'FAIL');
-  await attachScenarioEvidence(page, info, scenario, status, {
-    route: info.title.includes('Customer') ? '/customers' : info.title.includes('Invoice') ? '/invoices' : null,
-    architecture: info.title.includes('Detent') ? 'DetentSheet' : info.title.includes('Invoice') ? 'Generic modal + nested product picker' : null,
+  const paths = reportPaths(info, info.title);
+  // Successful scenarios write their own record only after all assertions pass.
+  // A retry can overwrite an earlier failed attempt with the final PASS record.
+  if (fs.existsSync(paths.json)) {
+    try {
+      const existing = JSON.parse(fs.readFileSync(paths.json, 'utf8'));
+      if ((existing.status === 'PASS' && info.status === 'passed') || (existing.status === 'BLOCKED' && info.status === 'skipped')) return;
+    } catch (_) {}
+  }
+
+  const status = info.status === 'skipped' ? 'BLOCKED' : (info.status === 'passed' ? 'PASS' : 'FAIL');
+  const route = info.title.includes('Customer') ? '/customers'
+    : info.title.includes('Invoice') ? '/invoices'
+    : info.title.includes('Calendar') ? '/settings'
+    : info.title.includes('More') ? '/dashboard' : null;
+  writeScenarioRecord(info, info.title, status, {
+    route,
+    architecture: info.title.includes('Detent') ? 'DetentSheet'
+      : info.title.includes('Invoice') ? 'Generic modal + nested product picker'
+      : info.title.includes('Calendar') ? 'ShamsiCalendar component' : 'More Sheet custom overlay',
     details: info.error ? String(info.error) : (status === 'BLOCKED' ? 'No production opening trigger exists in v190.' : null)
   });
+  // Deliberately do not take a scenario-labelled screenshot here. On setup or
+  // interaction failure, Playwright's only-on-failure screenshot/trace is the
+  // evidence; it must never be mislabeled as a successfully opened sheet.
 });
-
 
 test.describe('BAGHERI Sheet Interaction Audit — isolated', () => {
   test('Customer Detent Sheet opens, changes detent, closes and restores page', async ({ page }) => {
     const runtimeErrors = await openAuditRoute(page, '/customers');
+    const scenario = test.info().title;
     const customerRow = page.locator('[data-open-customer="qa-customer-1"]');
     await expect(customerRow).toBeVisible();
     await customerRow.click();
@@ -88,6 +129,7 @@ test.describe('BAGHERI Sheet Interaction Audit — isolated', () => {
     await expect(page.locator('#detentRoot .ds-title')).toContainText('مشتری آزمایشی تعامل');
     await expect(page.locator('#detentRoot .ds-size')).toHaveAttribute('aria-expanded', 'false');
     await expect.poll(() => page.evaluate(() => document.body.classList.contains('ds-open'))).toBe(true);
+    const screenshots = [await captureVisibleSheet(page, test.info(), scenario, 'compact-open')];
 
     await page.locator('#detentRoot .ds-size').click();
     await expect(sheet).toHaveAttribute('data-detent', 'expanded');
@@ -102,37 +144,43 @@ test.describe('BAGHERI Sheet Interaction Audit — isolated', () => {
     await expect(customerRow).toBeVisible();
     expect(runtimeErrors).toEqual([]);
 
-    await attachScenarioEvidence(page, test.info(), test.info().title, 'PASS', {
+    writeScenarioRecord(test.info(), scenario, 'PASS', {
       route: '/customers', architecture: 'Customer Quick View / DetentSheet',
-      trigger: 'Customer row [data-open-customer] click',
-      assertions: ['Actual customer row opens Quick View', 'Initial compact detent', 'compact → expanded → compact', 'aria-expanded synchronization', 'aria-modal=false', 'close button returns state to closed', 'body scroll lock released', 'underlying customer list remains visible'],
-      runtimeErrors, dataIsolation: 'verified: isQaDbIsolationActive() true; fixture loaded from memory Map'
+      trigger: 'Customer row [data-open-customer] click', screenshots,
+      assertions: ['Actual customer row opens Quick View', 'Initial compact detent', 'compact → expanded → compact', 'aria-expanded synchronization', 'aria-modal=false', 'close returns state to closed', 'body scroll lock released', 'underlying customer list remains visible'],
+      runtimeErrors, dataIsolation: 'verified: in-memory QA Map; no production IndexedDB access'
     });
   });
 
   test('Invoice customer-first sheet and nested product picker open and dismiss without saving', async ({ page }) => {
     const runtimeErrors = await openAuditRoute(page, '/invoices');
+    const scenario = test.info().title;
     const before = await page.evaluate(() => ({
       customers: data.customers.length, products: data.products.length,
       invoices: data.invoices.length, payments: data.payments.length, checks: data.checks.length
     }));
     expect(before).toEqual({ customers: 1, products: 1, invoices: 0, payments: 0, checks: 0 });
 
-    await page.locator('#fab').click();
+    const fab = page.locator('#fab');
+    await expect(fab).toBeVisible();
+    await fab.click();
     const host = page.locator('#modalRoot .sheet.inv-sheet-host');
     await expect(host).toBeVisible();
     await expect(host).toHaveAttribute('role', 'dialog');
     await expect(host).toHaveAttribute('aria-modal', 'true');
     await expect(host.locator('#form-customer-select')).toBeVisible();
+    const screenshots = [await captureVisibleSheet(page, test.info(), scenario, 'customer-first-open')];
+
     await host.locator('#form-customer-select').selectOption('qa-customer-1');
     await expect(page.locator('#modalRoot .inv-sheet-v2')).toBeVisible();
     await expect(page.locator('#modalRoot #add-row')).toBeVisible();
-
     await page.locator('#modalRoot #add-row').click();
     const picker = page.locator('#inv-picker-layer');
     await expect(picker).toBeVisible();
     await expect(picker.locator('#inv-picker-list .prod-drop-item')).toHaveCount(1);
     await expect(page.locator('#modalRoot .inv-sheet-v2')).toBeVisible();
+    screenshots.push(await captureVisibleSheet(page, test.info(), scenario, 'nested-product-picker-open'));
+
     await picker.locator('#inv-picker-back').click();
     await expect(picker).toHaveCount(0);
     await expect(page.locator('#modalRoot .inv-sheet-v2')).toBeVisible();
@@ -147,9 +195,9 @@ test.describe('BAGHERI Sheet Interaction Audit — isolated', () => {
     expect(after).toEqual(before);
     expect(runtimeErrors).toEqual([]);
 
-    await attachScenarioEvidence(page, test.info(), test.info().title, 'PASS', {
+    writeScenarioRecord(test.info(), scenario, 'PASS', {
       route: '/invoices', architecture: 'Generic invoice modal + nested product picker',
-      trigger: 'Invoices FAB → customer select → Add row',
+      trigger: 'Invoices FAB → customer select → Add row', screenshots,
       assertions: ['Customer-first invoice sheet opens', 'Selecting customer renders invoice form in same host', 'Product picker opens through Add row', 'Picker shows seeded product', 'Back closes only picker and preserves invoice form', 'Cancel closes invoice form', 'customer/product/invoice/payment/check counts unchanged'],
       runtimeErrors, dataIsolation: 'verified: fresh BrowserContext + in-memory QA DB; no save action executed'
     });
@@ -157,6 +205,7 @@ test.describe('BAGHERI Sheet Interaction Audit — isolated', () => {
 
   test('Shamsi Calendar sheet component opens, navigates month and cancels without changing value', async ({ page }) => {
     const runtimeErrors = await openAuditRoute(page, '/settings');
+    const scenario = test.info().title;
     await page.evaluate(() => {
       const host = document.createElement('div');
       host.id = 'sheet-audit-calendar-fixture';
@@ -170,6 +219,7 @@ test.describe('BAGHERI Sheet Interaction Audit — isolated', () => {
     const overlay = page.locator('#shamsi-sheet-root');
     await expect(overlay).toBeVisible();
     await expect(overlay.locator('.shamsi-sheet[role="dialog"][aria-modal="true"]')).toBeVisible();
+    const screenshots = [await captureVisibleSheet(page, test.info(), scenario, 'calendar-open')];
     const title = overlay.locator('[data-shamsi-title]');
     const beforeTitle = await title.innerText();
     await overlay.locator('[data-shamsi-next]').click();
@@ -179,22 +229,21 @@ test.describe('BAGHERI Sheet Interaction Audit — isolated', () => {
     await expect(hidden).toHaveValue('');
     expect(runtimeErrors).toEqual([]);
 
-    await attachScenarioEvidence(page, test.info(), test.info().title, 'PASS', {
+    writeScenarioRecord(test.info(), scenario, 'PASS', {
       route: '/settings (test-only calendar field)', architecture: 'ShamsiCalendar component',
-      trigger: 'Production delegated [data-shamsi-field] click on a field generated by shamsiDateInputHTML()',
+      trigger: 'Production delegated [data-shamsi-field] click on a field generated by shamsiDateInputHTML()', screenshots,
       assertions: ['Calendar module opens from field click', 'Dialog semantics present', 'Next-month navigation updates title', 'Cancel removes sheet', 'Hidden Gregorian value remains unchanged'],
       runtimeErrors, dataIsolation: 'verified: fresh BrowserContext + in-memory QA DB; calendar fixture is DOM-only'
     });
   });
 
-  test('More Sheet opening — BLOCKED: no production opening trigger in v190', async ({ page }) => {
-    await openAuditRoute(page, '/dashboard');
-    await attachScenarioEvidence(page, test.info(), test.info().title, 'BLOCKED', {
+  test('More Sheet opening — BLOCKED: no production opening trigger in v190', async ({}, testInfo) => {
+    writeScenarioRecord(testInfo, testInfo.title, 'BLOCKED', {
       route: '/dashboard', architecture: 'More Sheet custom overlay',
-      trigger: 'No production trigger found in v190 source',
-      assertions: ['Source inspection confirms markup creation and close handler only; no opening API/callsite was found.'],
-      dataIsolation: 'verified: fresh BrowserContext + in-memory QA DB',
-      details: 'BLOCKED — no reachable production opening trigger. No synthetic open action was substituted.'
+      trigger: 'No production opening function or reachable callsite exists in v190.',
+      assertions: ['No synthetic opening action was substituted.'],
+      dataIsolation: 'not-needed: scenario is source-blocked and performs no app interaction',
+      details: 'BLOCKED — v190 contains More Sheet markup/close behavior but no production opening trigger.'
     });
     test.skip(true, 'BLOCKED: v190 defines More Sheet markup and close behavior, but exposes no open function or reachable opening callsite.');
   });

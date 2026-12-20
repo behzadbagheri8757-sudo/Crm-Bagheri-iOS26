@@ -112,11 +112,15 @@ async function collectAudit(page, route, axeResults, runtimeErrors) {
   const outDir = test.info().outputPath('audit');
   fs.mkdirSync(outDir, { recursive:true });
   const jsonPath = path.join(outDir, `${route.name}.json`);
-  const screenshotPath = path.join(outDir, `${route.name}.png`);
+  const screenshotPath = path.join(outDir, `${route.name}.jpg`);
   fs.writeFileSync(jsonPath, JSON.stringify(audit, null, 2), 'utf8');
-  await page.screenshot({ path:screenshotPath, fullPage:true, animations:'disabled' });
+  // One compressed visual capture per route, from Chromium only. WebKit still
+  // runs the same layout/accessibility assertions without duplicating 18 images.
+  if (test.info().project.name === 'mobile-chromium') {
+    await page.screenshot({ path:screenshotPath, type:'jpeg', quality:72, fullPage:true, animations:'disabled' });
+    await test.info().attach(`${route.name}-screenshot`, { path:screenshotPath, contentType:'image/jpeg' });
+  }
   await test.info().attach(`${route.name}-audit-json`, { path:jsonPath, contentType:'application/json' });
-  await test.info().attach(`${route.name}-screenshot`, { path:screenshotPath, contentType:'image/png' });
   return audit;
 }
 
