@@ -415,6 +415,11 @@
             try { ghost.remove(); } catch (e) {}
           }
         }
+        // Commit the new hash BEFORE restoring scroll. saveActiveScroll() keys
+        // its per-route position by lastCommittedHash; if this ran after the
+        // restore, the target's scroll (0) was written under the OUTGOING route
+        // and overwrote its saved position, so Back returned to the top.
+        lastCommittedHash = hash;
         // Restore the target scroll SYNCHRONOUSLY, in this same task and before
         // the first paint. Previously it ran two frames later, so the incoming
         // page was mounted at the OUTGOING scroll offset and the header was
@@ -442,7 +447,6 @@
             } catch (e) { /* ignore */ }
           });
         });
-        lastCommittedHash = hash;
       }
     } finally {
       resolving = false;
