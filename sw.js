@@ -91,12 +91,13 @@
 /* CHANGED: v159 -> v160 — Named One-Off UI/UX: potential-customer wording/badge, buyer input touch target and live identity feedback, styled legacy-history action. */
 /* CHANGED: v161 -> v162 — route scroll-restoration fixes; router asset refresh only. */
 /* CHANGED: v177 -> v178 — dashboard quick actions replaced by an animated, accessible Liquid Glass capsule; existing action handlers and CRM operations preserved. */
-const CACHE_NAME = 'baqeri-shell-v189-16';
+const CACHE_NAME = 'baqeri-shell-v189-17';
 
 /* CHANGED: v117 -> v118 — Restored unified section-heading styling from the blue patch on top of the product purchase-history baseline. No prospect-evaluation UX, segment, data, schema or business-logic changes. */
 
 /** App Shell — paths relative to this SW (same directory as index.html). */
 /* CHANGED: v185 -> v186 (Quick View as DetentSheet) -> v187 (page lock, footer outside frame, PTR guard) -> v188 (state machine, layer yield) -> v189 (central outside-tap close on pointerdown, customer rows excepted). */
+/* CHANGED: v189-16 -> v189-17 — iOS pass for payment/delivery promises: tonal plus-icon buttons, invoice-style product picker and stepper in the delivery sheet, × removed from that sheet. New css/promise-ios.css in PRECACHE_URLS. */
 const PRECACHE_URLS = [
   './index.html',
   './css/app.css',
@@ -105,6 +106,7 @@ const PRECACHE_URLS = [
   './css/visual-grammar-pages.css',
   './css/00-chrome.css',
   './css/10-disclosure.css',
+  './css/promise-ios.css',
   './js/ui-detent-sheet.js',
   './js/ui-segmented.js',
   './js/ui-location-sheet.js',
