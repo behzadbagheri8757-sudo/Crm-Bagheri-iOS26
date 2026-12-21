@@ -1218,7 +1218,7 @@
         '<svg class="cd-push-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a>';
 
       behaviorHtml =
-        '<h3 class="sub-title">رفتار خرید و هوش تجاری</h3>' +
+        '<h3 class="sub-title customer-detail-helper-title">رفتار خرید</h3>' +
         behaviorGlanceHtml(b, focus.groups);
 
       /* Push body: trend chart on top, grouped summary, product lists, last visit. */

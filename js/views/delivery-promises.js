@@ -173,6 +173,9 @@
       var anyProduct = rows.some(function (r) { return r.productId; });
       var qtyOk = rows.every(function (r) { return !r.productId || (Number.isFinite(qtyOf(r)) && qtyOf(r) >= 0); });
       saveBtn.disabled = !(date && date.valid()) || !qtyOk || !(anyProduct || noteEl.value.trim());
+      // One empty row at a time: «+ کالای دیگر» is off until the open row has a product.
+      var addBtn = document.getElementById('dp-add-item');
+      if (addBtn) addBtn.disabled = rows.some(function (r) { return !r.productId; });
     }
     function markDirty() { var sh = document.querySelector('#modalRoot .sheet'); if (sh) sh.dataset.dirty = '1'; }
     function setQty(i, n) {
@@ -240,7 +243,10 @@
       });
     }
     wireItems();
-    document.getElementById('dp-add-item').addEventListener('click', function () { rows.push({ productId: '', qty: '' }); wireItems(); refresh(); });
+    document.getElementById('dp-add-item').addEventListener('click', function () {
+      if (rows.some(function (r) { return !r.productId; })) return; // guard against rapid taps
+      rows.push({ productId: '', qty: '' }); wireItems(); refresh();
+    });
     noteEl.addEventListener('input', refresh);
     date = wireDateBlock(refresh);
 
