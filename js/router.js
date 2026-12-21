@@ -202,6 +202,10 @@
       ghost.style.left = rect.left + 'px';
       ghost.style.width = rect.width + 'px';
       ghost.style.height = rect.height + 'px';
+      // Remember where the outgoing content really was on screen, so the ghost
+      // can be re-aligned to the incoming #main once the header has settled.
+      ghost.__routeTop = rect.top;
+      ghost.__routeHeight = rect.height;
       // The snapshot wraps the outgoing content in #main so the page's #main-scoped
       // CSS still applies to the copy (it sits outside the live #main, so without this
       // the copy painted unstyled, e.g. a raw black chart and bare cards).
@@ -237,6 +241,31 @@
       root.classList.remove('vg-canvas-white', 'vg-canvas-grouped');
       root.classList.add(isWhite ? 'vg-canvas-white' : 'vg-canvas-grouped');
     } catch (e) { /* ignore */ }
+  }
+
+  /* Header geometry (expanded vs condensed) is derived from window.scrollY.
+     Any code that changes scroll must re-sync it in the same task. */
+  function syncHeaderToScroll() {
+    try {
+      if (typeof global.updateHeaderCondensedState === 'function') global.updateHeaderCondensedState();
+    } catch (e) { /* ignore */ }
+  }
+
+  /* The ghost is a static snapshot positioned with fixed coordinates. The
+     header height changes when the target page is restored to its scroll
+     position, which moves the real #main; without this the ghost and the
+     incoming page disagree vertically for the whole slide. Keep the snapshot's
+     content at its original on-screen place and move only its clipping edge
+     to the incoming #main's top. */
+  function alignGhostToMain(ghost, main) {
+    const newTop = main.getBoundingClientRect().top;
+    const oldTop = typeof ghost.__routeTop === 'number' ? ghost.__routeTop : newTop;
+    const oldHeight = typeof ghost.__routeHeight === 'number' ? ghost.__routeHeight : 0;
+    const shift = oldTop - newTop;
+    ghost.style.top = newTop + 'px';
+    ghost.style.height = Math.max(0, oldHeight + shift) + 'px';
+    const inner = ghost.firstChild;
+    if (inner) inner.style.marginTop = shift + 'px';
   }
 
   function resolve() {
@@ -386,28 +415,31 @@
             try { ghost.remove(); } catch (e) {}
           }
         }
-        // The scroll position is restored one frame later (below), but the
-        // handler's setHeaderTitle() just sampled the OUTGOING page's scrollY.
-        // Write the header progress for the TARGET scroll now (same task,
-        // before first paint) so header and restored scroll agree at once.
+        // Restore the target scroll SYNCHRONOUSLY, in this same task and before
+        // the first paint. Previously it ran two frames later, so the incoming
+        // page was mounted at the OUTGOING scroll offset and the header was
+        // sized from that offset (its expanded/condensed geometry depends on
+        // scrollY). Changing scroll and header state in one task means no frame
+        // ever shows the two disagreeing, and the header's height is final
+        // before the ghost is aligned to #main.
         try {
-          const hdr = document.querySelector('header');
-          if (hdr) {
-            const range = (typeof global.HEADER_COLLAPSE_RANGE === 'number' && global.HEADER_COLLAPSE_RANGE > 0) ? global.HEADER_COLLAPSE_RANGE : 48;
-            const p0 = Math.max(0, Math.min(1, (saved != null ? saved : 0) / range));
-            hdr.style.setProperty('--header-progress', String(p0));
-          }
+          window.scrollTo(0, saved);
+          saveActiveScroll(saved, false);
         } catch (e) { /* ignore */ }
-        // Wait for the newly-mounted view to enter layout before restoring.
-        // Double-rAF avoids the one-frame race with synchronous view rendering
-        // and the bottom-navigation/header geometry updates.
+        syncHeaderToScroll();
+        if (ghost && main) {
+          try { alignGhostToMain(ghost, main); } catch (e) { /* ignore */ }
+        }
+        // Second pass after two frames: async views (for example the customer
+        // detail's watch reconcile) may repaint and reset scroll position.
+        // Re-apply only if it actually drifted, so this is a no-op normally.
         requestAnimationFrame(function () {
           requestAnimationFrame(function () {
             try {
-              window.scrollTo(0, saved);
+              if ((window.scrollY || window.pageYOffset || 0) !== saved) window.scrollTo(0, saved);
               saveActiveScroll(saved, false);
-              if (typeof global.updateHeaderCondensedState === 'function') global.updateHeaderCondensedState();
-            } catch (e) {}
+              syncHeaderToScroll();
+            } catch (e) { /* ignore */ }
           });
         });
         lastCommittedHash = hash;
