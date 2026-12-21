@@ -30,7 +30,7 @@
 
   function addButtonHtml(cid) {
     return '<button type="button" class="pp-add-row" data-pp-add="' + esc(cid) + '">' +
-      '<svg class="pp-plus-ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M12 7v10M7 12h10" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>وعدهٔ پرداخت</span></button>';
+      '<span class="pp-add-plus" aria-hidden="true">+</span><span>وعدهٔ پرداخت</span></button>';
   }
 
   /** Public aggregate account: several pending promises (one per person) listed in one card. */
