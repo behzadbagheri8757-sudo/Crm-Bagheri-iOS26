@@ -1417,3 +1417,344 @@ html[data-theme="dark"] .ds-handle{background:rgba(235,235,245,.36);}
 /* Detent gesture ownership: JS arbitrates vertical sheet drags vs. body scrolling. */
 .ds-sheet{touch-action:pan-x;overscroll-behavior:none;}
 .ds-sheet .ds-body,.ds-sheet .ds-head,.ds-sheet .ds-handle-zone{touch-action:pan-x;overscroll-behavior:none;}
+
+/* ==========================================================================
+   Customer detail — iOS redesign, Phase 1 (colour system, surfaces, action hierarchy).
+   Scoped to #main.customer-detail-view. CSS only: no ids, classes, JS or logic touched.
+   Dark theme is handled by the html[data-theme="dark"] block so the page stays readable in both themes.
+   ========================================================================== */
+:root{
+  --system-bg:#F2F2F7;
+  --card-bg:#FFFFFF;
+  --system-blue:#007AFF;
+  --system-blue-tint:rgba(0,122,255,.12);
+  --system-gray-5:#E5E5EA;
+  --system-gray-6:#F2F2F7;
+  --label-primary:#000000;
+  --label-secondary:#8E8E93;
+  --border-radius-card:16px;
+  --border-radius-button:12px;
+}
+html[data-theme="dark"]{
+  --system-bg:#000000;
+  --card-bg:#1C1C1E;
+  --system-blue:#0A84FF;
+  --system-blue-tint:rgba(10,132,255,.2);
+  --system-gray-5:#3A3A3C;
+  --system-gray-6:#2C2C2E;
+  --label-primary:#FFFFFF;
+  --label-secondary:#8E8E93;
+}
+
+/* Surfaces: top-level content cards are flat, borderless, with a very soft lift. */
+#main.customer-detail-view > .card{
+  background:var(--card-bg);
+  border:0;
+  border-radius:var(--border-radius-card);
+  box-shadow:0 1px 3px rgba(0,0,0,.04);
+}
+
+/* Row 1 — primary transactional actions (ثبت فاکتور / ثبت پرداخت / ثبت ویزیت).
+   Filled blue = the single recommended/primary action (JS already decides which one via the
+   class-less .btn); the rest are neutral grey. Hierarchy follows the existing recommendation logic. */
+#main.customer-detail-view .cust-actions-primary{margin-bottom:8px;}
+#main.customer-detail-view .cust-actions-primary .btn{
+  flex:1 1 0;
+  min-width:0;
+  height:48px;
+  min-height:48px;
+  padding:0 10px;
+  border:0;
+  border-radius:var(--border-radius-button);
+  box-shadow:none;
+  font-size:14px;
+  line-height:1.2;
+  white-space:nowrap;
+}
+#main.customer-detail-view .cust-actions-primary .btn:not(.secondary){
+  background:var(--system-blue);
+  color:#FFFFFF;
+  font-weight:600;
+}
+#main.customer-detail-view .cust-actions-primary .btn.secondary{
+  background:var(--system-gray-5);
+  color:var(--label-primary);
+  font-weight:500;
+}
+#main.customer-detail-view .cust-actions-primary .btn:active{
+  opacity:.7;
+  transform:none;
+  box-shadow:none;
+}
+
+/* Tinted promise / delivery-promise entry buttons (وعدهٔ پرداخت / قول تحویل) — Apple "tinted" style. */
+#main.customer-detail-view button.pp-add-row{
+  height:44px;
+  min-height:44px;
+  padding:0 12px;
+  border:0;
+  border-radius:var(--border-radius-button);
+  background:var(--system-blue-tint);
+  color:var(--system-blue);
+  box-shadow:none;
+  font-size:14px;
+  font-weight:600;
+}
+#main.customer-detail-view button.pp-add-row:active{
+  opacity:.7;
+  background:var(--system-blue-tint);
+  transform:none;
+}
+
+/* Narrow phones: three equal action buttons must keep their label on one line. */
+@media (max-width:360px){
+  #main.customer-detail-view .cust-actions-primary{gap:6px;}
+  #main.customer-detail-view .cust-actions-primary .btn{font-size:13px;padding:0 6px;}
+}
+
+/* ==========================================================================
+   Phase 2 — generic bottom sheets (openSheet in ui.js), date chips, inputs, submit.
+   Excludes invoice sheets (.inv-sheet-host) and visit form sheets (.form-sheet), which keep their own layout.
+   CSS only. Close behaviour is unchanged: backdrop tap and Escape still close (with the dirty-data prompt);
+   the × is hidden. Segmented date chips are styled here because ui-segmented.js only recognises
+   .active / aria-pressed, while these chips use .selected.
+   ========================================================================== */
+
+/* Surface: solid, token-based, iOS top corners. */
+#modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet){
+  background:var(--card-bg);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  border-top-left-radius:20px;
+  border-top-right-radius:20px;
+}
+
+/* Grabber: 36×5, rounded, visible in both themes. */
+#modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) > .sheet-handle{
+  width:36px;
+  height:5px;
+  border-radius:2.5px;
+  background:rgba(60,60,67,.30);
+  margin:8px auto 10px;
+}
+html[data-theme="dark"] #modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) > .sheet-handle{
+  background:rgba(235,235,245,.30);
+}
+
+/* Close: × removed. Dismiss = backdrop tap (dirty-guarded) or Escape. */
+#modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) > .close-x{display:none;}
+
+/* Date quick-picks as one continuous iOS segmented control. */
+#modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) .chip-wrap:has(> [data-pp-days]),
+#modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) .chip-wrap:has(> [data-dp-days]){
+  display:flex;
+  flex-wrap:nowrap;
+  gap:0;
+  padding:2px;
+  border-radius:9px;
+  background:var(--system-gray-5);
+}
+#modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) .chip-wrap > [data-pp-days],
+#modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) .chip-wrap > [data-dp-days]{
+  flex:1 1 0;
+  min-width:0;
+  min-height:32px;
+  height:32px;
+  padding:0 4px;
+  border:0;
+  border-radius:7px;
+  background:transparent;
+  box-shadow:none;
+  color:var(--label-primary);
+  font-size:13px;
+  font-weight:500;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) .chip-wrap > .chip-opt.selected{
+  background:#FFFFFF;
+  color:var(--label-primary);
+  font-weight:600;
+  box-shadow:0 1px 3px rgba(0,0,0,.12);
+}
+html[data-theme="dark"] #modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) .chip-wrap > .chip-opt.selected{
+  background:#636366;
+}
+
+/* Inputs inside the sheet: no outline box, grey fill, 10px radius, secondary placeholder. */
+#modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) .field input:not([type="checkbox"]):not([type="radio"]),
+#modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) .field select,
+#modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) .field textarea{
+  background:var(--system-gray-6);
+  border:0;
+  border-radius:10px;
+  padding:10px 12px;
+  box-shadow:none;
+  color:var(--label-primary);
+}
+#modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) .field input:focus,
+#modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) .field select:focus,
+#modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) .field textarea:focus{
+  box-shadow:0 0 0 2px var(--system-blue-tint);
+}
+#modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) .field input::placeholder,
+#modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) .field textarea::placeholder{
+  color:var(--label-secondary);
+  opacity:1;
+}
+
+/* Submit: sole button in the last row becomes a full-width 48px primary. */
+#modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) > .btn-row:last-child > .btn:only-child{
+  display:flex;
+  width:100%;
+  height:48px;
+  min-height:48px;
+  margin:0;
+  padding:0 16px;
+  border:0;
+  border-radius:var(--border-radius-button);
+  background:var(--system-blue);
+  color:#FFFFFF;
+  box-shadow:none;
+  font-size:16px;
+  font-weight:600;
+}
+#modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet) > .btn-row:last-child > .btn:only-child:active{
+  opacity:.7;
+  transform:none;
+}
+
+/* ==========================================================================
+   Phase 3 — delivery-promise sheet: product push picker button, quantity stepper.
+   Scoped to the generic sheet (#modalRoot). Logic lives in js/views/delivery-promises.js.
+   ========================================================================== */
+#modalRoot .dp-item{gap:6px;}
+#modalRoot .dp-item .dp-prod-btn{
+  flex:1 1 0;
+  min-width:0;
+  height:44px;
+  min-height:44px;
+  margin:0;
+  padding:0 12px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px;
+  border:0;
+  border-radius:10px;
+  background:var(--system-gray-6);
+  color:var(--label-primary);
+  font:inherit;
+  font-size:15px;
+  font-weight:500;
+  text-align:start;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+#modalRoot .dp-item .dp-prod-btn.is-empty{color:var(--label-secondary);}
+#modalRoot .dp-item .dp-prod-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#modalRoot .dp-item .dp-prod-chev{flex:none;color:var(--label-secondary);font-size:18px;line-height:1;}
+#modalRoot .dp-item .dp-prod-btn:active{opacity:.7;}
+#modalRoot .dp-item .dp-qty{
+  flex:none;
+  width:64px;
+  min-height:44px;
+  margin:0;
+  padding:0 6px;
+  border:0;
+  border-radius:10px;
+  background:var(--system-gray-6);
+  color:var(--label-primary);
+  text-align:center;
+  box-shadow:none;
+}
+#modalRoot .dp-item .dp-qty:focus{box-shadow:0 0 0 2px var(--system-blue-tint);}
+
+/* iOS stepper capsule: − and + joined in a grey pill, blue glyphs. */
+#modalRoot .dp-stepper{
+  flex:none;
+  display:flex;
+  align-items:stretch;
+  height:44px;
+  border-radius:10px;
+  background:var(--system-gray-5);
+  overflow:hidden;
+}
+#modalRoot .dp-stepper .dp-step{
+  width:36px;
+  min-width:36px;
+  margin:0;
+  padding:0;
+  border:0;
+  background:transparent;
+  color:var(--system-blue);
+  font-size:20px;
+  font-weight:500;
+  line-height:1;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+#modalRoot .dp-stepper .dp-plus{border-inline-start:.5px solid var(--system-gray-6);}
+#modalRoot .dp-stepper .dp-step:active{opacity:.6;}
+#modalRoot .dp-stepper .dp-step:disabled{opacity:.35;cursor:default;}
+
+/* Remove button: slightly smaller so the row fits 320px phones. */
+#modalRoot .dp-item .dp-del{width:32px;height:32px;min-width:32px;}
+
+/* Compact the row on very narrow phones without wrapping. */
+@media (max-width:360px){
+  #modalRoot .dp-item{gap:4px;}
+  #modalRoot .dp-item .dp-qty{width:56px;}
+  #modalRoot .dp-stepper .dp-step{width:32px;min-width:32px;}
+}
+
+/* ==========================================================================
+   Phase 4 — final pass: tab bar colour tokens, customer identity as an inset list,
+   finance cards with a quieter currency unit. Presentation only; no logic changed.
+   The tab bar keeps its floating glass geometry (deliberate across the app).
+   ========================================================================== */
+
+/* Tab bar: inactive = secondary label, active = system blue (no circle behind the active item). */
+.bottom-nav .bottom-nav-item{color:var(--label-secondary);}
+.bottom-nav .bottom-nav-item.active{color:var(--system-blue);}
+.bottom-nav .bottom-nav-item.active .bn-ico,
+.bottom-nav .bottom-nav-item.active .bn-ico .app-icon{color:var(--system-blue);}
+.bottom-nav .bottom-nav-item.active::before,
+.bottom-nav .bottom-nav-item.active::after{content:none;display:none;}
+html[data-theme="dark"] .bottom-nav .bottom-nav-item.active .bn-ico,
+html[data-theme="dark"] .bottom-nav .bottom-nav-item.active .bn-ico .app-icon{color:var(--system-blue);}
+
+/* Customer identity: inset grouped list. Rows are 12px/16px. Each row after the first gets a hairline
+   on its top edge, inset 16px from the start edge (right in RTL) and running to the left edge.
+   Result: no line above the first row and no line below the last row. */
+#main.customer-detail-view .customer-identity-meta .cd-meta-row{
+  margin-inline:-14px;
+  padding:12px 16px;
+  gap:12px;
+  background-image:none;
+}
+#main.customer-detail-view .customer-identity-meta .cd-meta-row+.cd-meta-row{
+  border-top:0;
+  background-image:linear-gradient(var(--vg-color-divider), var(--vg-color-divider));
+  background-repeat:no-repeat;
+  background-position:left top;
+  background-size:calc(100% - 16px) .5px;
+}
+#main.customer-detail-view .customer-identity-meta .cd-meta-k{color:var(--label-secondary);}
+#main.customer-detail-view .customer-identity-meta .cd-meta-v{color:var(--label-primary);}
+
+/* Currency unit «ت»: smaller and secondary so the figure reads first. */
+#main.customer-detail-view .cd-unit,
+.customer-balance-value .cd-unit{
+  font-size:.56em;
+  font-weight:500;
+  color:var(--label-secondary);
+  margin-inline-start:2px;
+  font-variant-numeric:normal;
+}
+
+/* Finance metric grid: 16px rhythm with the page margin, tabular figures. */
+#main.customer-detail-view .cards.cust-metrics{gap:12px;background:transparent;border:0;box-shadow:none;}
+#main.customer-detail-view .cards.cust-metrics>.cd-metric-cell{padding:14px 16px;border-radius:var(--border-radius-card);box-shadow:0 1px 3px rgba(0,0,0,.04);}
+#main.customer-detail-view .cards.cust-metrics>.cd-metric-cell .value{font-variant-numeric:tabular-nums;}
