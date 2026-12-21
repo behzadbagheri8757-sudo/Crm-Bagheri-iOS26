@@ -132,8 +132,9 @@ main{padding:20px 20px 40px;}
 #main .dashboard-shell{margin-inline:-4px;}
 }
 @media (min-width:901px){
-.bottom-nav{display:none !important;}
-main{padding-bottom:40px;}
+/* Bottom nav stays on wide screens (e.g. phones in landscape). There is no
+   desktop sidebar, so hiding it removed all navigation. Keep content clear of it. */
+main{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));}
 }
 #product-list .tx-row-title{font-size:15px;font-weight:var(--vg-weight-title);letter-spacing:.1px;}
 #product-list .tx-row-total{font-weight:600;letter-spacing:-.1px;}
