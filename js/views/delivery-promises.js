@@ -12,6 +12,10 @@
 (function (global) {
   var DP = global.DeliveryPromises;
   var PP = global.PaymentPromises;
+  var PLUS_CIRCLE_SVG = '<svg class="pp-plus-ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">' +
+    '<circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M12 7v10M7 12h10" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>';
+  var CHEVRON_SVG = '<svg class="dp-prod-chev" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false">' +
+    '<path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   function badgeHtml(p) {
     var b = DP.badge(p);
@@ -31,7 +35,7 @@
 
   function addButtonHtml(cid) {
     return '<button type="button" class="pp-add-row" data-dp-add="' + esc(cid) + '">' +
-      '<span class="pp-add-plus" aria-hidden="true">+</span><span>قول تحویل</span></button>';
+      PLUS_CIRCLE_SVG + '<span>قول تحویل</span></button>';
   }
 
   function cardHtml(cid) {
@@ -131,34 +135,67 @@
       .sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
     if (!products.length) { showToast('اول در «اجناس» کالا اضافه کن'); return; }
     var rows = [{ productId: '', qty: '' }];
+    var norm = (typeof normalizePersianSearchText === 'function') ? normalizePersianSearchText : function (s) { return String(s).toLowerCase(); };
+
+    function productById(id) { return products.find(function (p) { return p.id === id; }) || null; }
+    function markDirty() { var s = document.querySelector('#modalRoot .sheet'); if (s) s.dataset.dirty = '1'; }
+    function qtyOf(r) { var v = parseFloat(faToEnDigits(String(r.qty))); return Number.isFinite(v) ? v : (String(r.qty).trim() === '' ? 0 : NaN); }
 
     function itemsHtml() {
       return rows.map(function (r, i) {
+        var p = productById(r.productId);
         return '<div class="dp-item" data-i="' + i + '">' +
-          '<select class="dp-prod" aria-label="کالا"><option value="">انتخاب کالا…</option>' +
-          products.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === r.productId ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') +
-          '</select>' +
-          '<input class="dp-qty" type="text" inputmode="decimal" placeholder="مقدار" aria-label="مقدار" autocomplete="off" value="' + esc(r.qty) + '">' +
+          '<button type="button" class="dp-prod' + (p ? '' : ' is-empty') + '" data-i="' + i + '">' +
+            '<span class="dp-prod-name">' + esc(p ? p.name : 'انتخاب کالا…') + '</span>' + CHEVRON_SVG + '</button>' +
+          '<span class="dp-stepper">' +
+            '<button type="button" class="dp-step" data-i="' + i + '" data-step="1" aria-label="افزایش تعداد">+</button>' +
+            '<input class="dp-qty" type="text" inputmode="decimal" placeholder="۰" aria-label="مقدار" autocomplete="off" value="' + esc(enToFaDigits(String(r.qty))) + '">' +
+            '<button type="button" class="dp-step" data-i="' + i + '" data-step="-1" aria-label="کاهش تعداد">−</button>' +
+          '</span>' +
           (rows.length > 1 ? '<button type="button" class="dp-del" data-i="' + i + '" aria-label="حذف">×</button>' : '') +
           '</div>';
       }).join('');
     }
 
-    openSheet(
-      '<h3>قول تحویل — ' + esc(customerName(cid)) + '</h3>' +
-      '<div class="q-title">چه چیزی؟</div>' +
-      '<div id="dp-items" class="dp-items">' + itemsHtml() + '</div>' +
-      '<button type="button" class="pp-link-btn dp-add-item" id="dp-add-item">+ کالای دیگر</button>' +
-      dateBlockHtml(PP.addDays(todayISO(), 1), true) +
-      '<div class="field"><label>' + (isOneOff(cid) ? 'نام خریدار / یادداشت' : 'یادداشت (اختیاری)') + '</label><input id="dp-note" autocomplete="off"></div>' +
-      '<div class="btn-row"><button type="button" class="btn" id="dp-save">ثبت</button></div>',
-      { dirtyCheck: true }
-    );
+    /* Product picker: same layer, header, search and row markup as the invoice form's «انتخاب کالا». */
+    function closePicker() { var l = document.getElementById('dp-picker-layer'); if (l) l.remove(); }
+    function openPicker(i) {
+      closePicker();
+      var host = document.getElementById('modalRoot');
+      if (!host) return;
+      var layer = document.createElement('div');
+      layer.id = 'dp-picker-layer';
+      layer.className = 'inv-picker-layer';
+      layer.innerHTML =
+        '<div class="inv-picker-head">' +
+          '<button type="button" class="inv-picker-back" id="dp-picker-back">‹ بازگشت</button>' +
+          '<span class="inv-picker-title">انتخاب کالا</span>' +
+          '<span class="inv-picker-spacer" aria-hidden="true"></span>' +
+        '</div>' +
+        '<div class="lp-search-row"><div class="field lp-search"><input id="dp-picker-search" type="search" placeholder="جستجوی کالا..." autocomplete="off"></div></div>' +
+        '<div class="inv-picker-list" id="dp-picker-list"></div>';
+      host.appendChild(layer);
+      var list = layer.querySelector('#dp-picker-list');
+      function renderList(q) {
+        var nq = norm(q || '');
+        var items = products.filter(function (p) { return !nq || norm(p.name).indexOf(nq) !== -1; });
+        list.innerHTML = items.length ? items.map(function (p) {
+          return '<div class="prod-drop-item" data-pid="' + esc(p.id) + '" role="button" tabindex="0">' +
+            '<span class="prod-drop-main"><span class="prod-drop-name">' + esc(p.name) + '</span></span></div>';
+        }).join('') : '<div class="inv-picker-empty">کالایی پیدا نشد</div>';
+      }
+      renderList('');
+      layer.querySelector('#dp-picker-back').addEventListener('click', closePicker);
+      layer.querySelector('#dp-picker-search').addEventListener('input', function (e) { renderList(e.target.value); });
+      list.addEventListener('click', function (e) {
+        var item = e.target.closest('.prod-drop-item');
+        if (!item) return;
+        rows[i].productId = item.getAttribute('data-pid');
+        closePicker(); markDirty(); wireItems(); refresh();
+      });
+    }
 
-    var saveBtn = document.getElementById('dp-save');
-    var noteEl = document.getElementById('dp-note');
-    var date = null;
-    function qtyOf(r) { var v = parseFloat(faToEnDigits(String(r.qty))); return Number.isFinite(v) ? v : (String(r.qty).trim() === '' ? 0 : NaN); }
+    var saveBtn = null, noteEl = null, date = null;
     function refresh() {
       var anyProduct = rows.some(function (r) { return r.productId; });
       var qtyOk = rows.every(function (r) { return !r.productId || (Number.isFinite(qtyOf(r)) && qtyOf(r) >= 0); });
@@ -169,12 +206,35 @@
       box.innerHTML = itemsHtml();
       box.querySelectorAll('.dp-item').forEach(function (el) {
         var i = Number(el.getAttribute('data-i'));
-        el.querySelector('.dp-prod').addEventListener('change', function (e) { rows[i].productId = e.target.value; refresh(); });
-        el.querySelector('.dp-qty').addEventListener('input', function (e) { rows[i].qty = e.target.value; refresh(); });
+        el.querySelector('.dp-prod').addEventListener('click', function () { openPicker(i); });
+        el.querySelector('.dp-qty').addEventListener('input', function (e) { rows[i].qty = e.target.value; markDirty(); refresh(); });
+        el.querySelectorAll('.dp-step').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var cur = qtyOf(rows[i]); if (!Number.isFinite(cur)) cur = 0;
+            var next = Math.max(0, Math.round((cur + Number(btn.getAttribute('data-step'))) * 1000) / 1000);
+            rows[i].qty = String(next);
+            el.querySelector('.dp-qty').value = enToFaDigits(String(next));
+            markDirty(); refresh();
+          });
+        });
         var del = el.querySelector('.dp-del');
         if (del) del.addEventListener('click', function () { rows.splice(i, 1); wireItems(); refresh(); });
       });
     }
+
+    openSheet(
+      '<h3>قول تحویل — ' + esc(customerName(cid)) + '</h3>' +
+      '<div class="q-title">چه چیزی؟</div>' +
+      '<div id="dp-items" class="dp-items">' + itemsHtml() + '</div>' +
+      '<button type="button" class="pp-link-btn dp-add-item" id="dp-add-item">' + PLUS_CIRCLE_SVG + '<span>کالای دیگر</span></button>' +
+      dateBlockHtml(PP.addDays(todayISO(), 1), true) +
+      '<div class="field"><label>' + (isOneOff(cid) ? 'نام خریدار / یادداشت' : 'یادداشت (اختیاری)') + '</label><input id="dp-note" autocomplete="off"></div>' +
+      '<div class="btn-row"><button type="button" class="btn" id="dp-save">ثبت</button></div>',
+      { dirtyCheck: true }
+    );
+
+    saveBtn = document.getElementById('dp-save');
+    noteEl = document.getElementById('dp-note');
     wireItems();
     document.getElementById('dp-add-item').addEventListener('click', function () { rows.push({ productId: '', qty: '' }); wireItems(); refresh(); });
     noteEl.addEventListener('input', refresh);
