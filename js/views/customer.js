@@ -1372,7 +1372,6 @@
     root.innerHTML =
 
       '<div class="card customer-identity-card">' +
-        '<div class="customer-identity-name">' + esc(c.name) + '</div>' +
         '<div class="customer-balance-block">' +
           '<div class="label">مانده حساب</div>' +
           '<div class="value ' + color + ' customer-balance-value">' + balanceLine + '</div>' +
