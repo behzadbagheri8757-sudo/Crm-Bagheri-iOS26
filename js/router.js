@@ -174,6 +174,12 @@
      Called at the start of every resolve() so rapid navigation never
      accumulates ghost layers, timers, or leaves a stale one on screen —
      see spec section 5 (Transition Interruption). */
+  /* Route slide classes go on #main and on the large title, so both move together. */
+  function routeTargets(main) {
+    var t = document.getElementById('page-title');
+    return t ? [main, t] : [main];
+  }
+
   function clearActiveGhost() {
     if (activeGhostTimer) {
       clearTimeout(activeGhostTimer);
@@ -191,7 +197,9 @@
      aria-hidden + inert + pointer-events:none, cleaned up automatically. */
   function createRouteGhost(main, direction, prevCanvasWhite) {
     try {
-      const rect = main.getBoundingClientRect();
+      /* Snapshot the whole body (large title + #main) so the title slides with the page. */
+      const body = document.getElementById('page-body') || main;
+      const rect = body.getBoundingClientRect();
       if (!rect.width || !rect.height) return null;
       const ghost = document.createElement('div');
       ghost.className = 'route-ghost ' + (direction === 'forward' ? 'route-ghost-under' : 'route-ghost-over') +
@@ -214,6 +222,12 @@
       const snapMain = document.createElement('main');
       snapMain.className = String(main.className || '').replace(/route-[\w-]+/g, '').trim();
       snapMain.innerHTML = main.innerHTML;
+      const liveTitle = document.getElementById('page-title');
+      if (liveTitle) {
+        const titleClone = liveTitle.cloneNode(true);
+        titleClone.className = String(liveTitle.className || '').replace(/route-[\w-]+/g, '').trim();
+        ghost.appendChild(titleClone);
+      }
       ghost.appendChild(snapMain);
       // Strip ids from the clone: it briefly coexists with the live #main,
       // and it must never be an addressable duplicate of anything real.
@@ -222,6 +236,7 @@
         for (var i = 0; i < idEls.length; i++) { idEls[i].removeAttribute('id'); }
       } catch (e) {}
       snapMain.id = 'main';
+      if (ghost.firstChild && ghost.firstChild !== snapMain) ghost.firstChild.id = 'page-title';
       document.body.appendChild(ghost);
       return ghost;
     } catch (e) {
@@ -345,7 +360,7 @@
       // exactly one active ghost/animation at a time (spec section 5).
       clearActiveGhost();
       if (main) {
-        main.classList.remove('route-push-enter', 'route-pop-enter', 'route-anim-run');
+        routeTargets(main).forEach(function (e) { e.classList.remove('route-push-enter', 'route-pop-enter', 'route-anim-run'); });
       }
 
       // Snapshot the outgoing page BEFORE unmountCurrent()/mount touch the
@@ -374,7 +389,7 @@
           if (shouldAnimate) {
             /* Set the starting off-screen transform BEFORE the incoming
                view writes its content, so nothing flashes in place first. */
-            main.classList.add(direction === 'forward' ? 'route-push-enter' : 'route-pop-enter');
+            routeTargets(main).forEach(function (e) { e.classList.add(direction === 'forward' ? 'route-push-enter' : 'route-pop-enter'); });
           }
         }
         const result = handler(params);
@@ -397,13 +412,13 @@
                from (single rAF can coalesce with the current frame). */
             requestAnimationFrame(function () {
               requestAnimationFrame(function () {
-                try { main.classList.add('route-anim-run'); } catch (e) {}
+                try { routeTargets(main).forEach(function (e) { e.classList.add('route-anim-run'); }); } catch (e) {}
                 if (ghost) { try { ghost.classList.add('route-anim-run'); } catch (e) {} }
               });
             });
             clearTimeout(resolve._transitionTimer);
             resolve._transitionTimer = setTimeout(function () {
-              try { main.classList.remove('route-push-enter', 'route-pop-enter', 'route-anim-run'); } catch (e) {}
+              try { routeTargets(main).forEach(function (e) { e.classList.remove('route-push-enter', 'route-pop-enter', 'route-anim-run'); }); } catch (e) {}
             }, 340);
             activeGhost = ghost;
             activeGhostTimer = setTimeout(function () {
@@ -433,7 +448,7 @@
         } catch (e) { /* ignore */ }
         syncHeaderToScroll();
         if (ghost && main) {
-          try { alignGhostToMain(ghost, main); } catch (e) { /* ignore */ }
+          try { alignGhostToMain(ghost, document.getElementById('page-body') || main); } catch (e) { /* ignore */ }
         }
         // Second pass after two frames: async views (for example the customer
         // detail's watch reconcile) may repaint and reset scroll position.

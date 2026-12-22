@@ -1100,6 +1100,8 @@ function setHeaderTitle(text, opts){
   if(!header) return;
   const h1 = header.querySelector('h1');
   if(h1 && text) h1.textContent = text;
+  const bigTitle = document.querySelector('#page-title h1');
+  if(bigTitle && text) bigTitle.textContent = text;
   header.classList.toggle('header-root', !!(opts && opts.isRoot));
   bindHeaderScrollCollapse();
   // Sync condensed state immediately (covers restored scroll position on
@@ -1123,7 +1125,13 @@ function updateHeaderCondensedState(){
   const y = window.scrollY || window.pageYOffset || 0;
   const progress = Math.max(0, Math.min(1, y / HEADER_COLLAPSE_RANGE));
   header.style.setProperty('--header-progress', String(progress));
-  const condensed = progress >= 0.5;
+  /* Condensed = the large title has scrolled under the compact bar. Decided from
+     geometry, not a scroll threshold: the header no longer changes height, so
+     this only toggles opacity and never moves #main. */
+  const bigTitle = document.querySelector('#page-title h1');
+  const condensed = bigTitle
+    ? bigTitle.getBoundingClientRect().bottom <= header.getBoundingClientRect().bottom + 2
+    : progress >= 0.5;
   header.classList.toggle('header-condensed', condensed);
   const date = header.querySelector('#header-date');
   if(date && header.classList.contains('header-root')){
