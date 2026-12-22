@@ -19,7 +19,8 @@
     if (!currentAcctHtml || !window.DetentSheet) return;
     window.DetentSheet.open({
       headerHtml: '<h3 data-ds-title>' + esc(currentAcctTitle) + '</h3>',
-      bodyHtml: currentAcctHtml
+      bodyHtml: currentAcctHtml,
+      detent: 'expanded' // بند الف-۱: خلاصه حساب با محتوای اصلی، نه header خالی compact، باز شود.
     });
     const body = document.querySelector('.ds-body');
     if (body && body.getAttribute('data-inv-bound') !== '1') {
@@ -547,9 +548,8 @@
       <!-- PRIVATE: profit stays out of the customer-facing details -->
       <details class="tx-details">
         <summary>سود این فاکتور (فقط برای شما)</summary>
-        <div class="cards" style="margin-top:10px;margin-bottom:8px;">
-          <div class="card wide"><div class="label">سود اقلام این فاکتور</div><div class="value">${toman(invProfit)} ت</div></div>
-        </div>
+        <!-- بند الف-۳: مقدار سود بدون کارت و عنوان تکراری نمایش داده می‌شود. -->
+        <div class="tx-profit-value">${toman(invProfit)} ت</div>
       </details>
 
       <!-- DANGER ZONE -->
