@@ -1843,3 +1843,22 @@ html[data-theme="dark"] .inv-picker-back{background:rgba(120,120,128,.32);box-sh
 
 /* 5) «+ کالای دیگر» while the open row is empty. */
 #modalRoot .dp-add-item:disabled{opacity:.4;cursor:default;}
+
+/* Report polish (review after the first pass): financial card matches the other cards;
+   product amounts read as values, not captions. */
+#main .rp-card.rp-details{padding-top:0;padding-bottom:0;}
+#main .rp-details>summary{min-height:44px;}
+#main .rp-details>summary .rp-sec-title{color:var(--vg-color-text);font-size:13px;font-weight:600;}
+#main .rp-bar-amt{font-size:15px;font-weight:600;color:var(--vg-color-text);font-variant-numeric:tabular-nums;}
+
+/* Review pass 3: section headers sit fully above their card (no overlap),
+   helper text stays grey (never inherits the page's black), show-all has air. */
+#main .rp-card:has(>.rp-sec-head){margin-top:46px;}
+#main .rp-card>.rp-sec-head{top:auto;bottom:calc(100% + 6px);min-height:0;align-items:flex-end;}
+#main .rp-more{margin-top:14px;}
+#main .rp-note,#main .rp-context,#main .rp-chart-hint,#main .rp-readout-title,
+#main .rp-row-sub,#main .rp-sub-title,#main .rp-hero-unit,
+#main .rp-card>.rp-sec-head .rp-chart-hint{color:var(--vg-color-text-tertiary,rgba(60,60,67,.75));}
+html[data-theme="dark"] #main .rp-note,html[data-theme="dark"] #main .rp-context,html[data-theme="dark"] #main .rp-chart-hint,
+html[data-theme="dark"] #main .rp-readout-title,html[data-theme="dark"] #main .rp-row-sub,html[data-theme="dark"] #main .rp-sub-title,
+html[data-theme="dark"] #main .rp-hero-unit,html[data-theme="dark"] #main .rp-card>.rp-sec-head .rp-chart-hint{color:var(--vg-color-text-tertiary,rgba(235,235,245,.75));}
