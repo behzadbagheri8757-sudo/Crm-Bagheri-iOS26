@@ -889,3 +889,10 @@ input.has-input-clear.has-input-clear-sm{padding-inline-end:26px !important;}
 /* v182 — neutral glass, light theme only. Values mirror .bottom-nav (visual-grammar-components.css). */
 html:not([data-theme="dark"]) .dash-glass-capsule{background:linear-gradient(160deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,0) 45%),linear-gradient(180deg,rgba(120,135,160,.16),rgba(120,135,160,.08));-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-color:rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 .5px rgba(255,255,255,.6),0 8px 22px rgba(15,23,42,.14),0 1px 3px rgba(15,23,42,.08);}
 @media (prefers-reduced-transparency:reduce){html:not([data-theme="dark"]) .dash-glass-capsule{background:var(--vg-color-surface);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:var(--vg-shadow-raised);}}
+
+/* Large title slides together with #main during route transitions. */
+#page-title.route-push-enter,#page-title.route-pop-enter{will-change:transform;}
+#page-title.route-push-enter{transform:translateX(-100%);}
+#page-title.route-pop-enter{transform:translateX(27%);}
+#page-title.route-push-enter.route-anim-run,#page-title.route-pop-enter.route-anim-run{transition:transform var(--ios-route) var(--ios-route-ease);transform:translateX(0);}
+@media (prefers-reduced-motion:reduce){#page-title.route-push-enter,#page-title.route-pop-enter{transition:none !important;transform:none !important;}}

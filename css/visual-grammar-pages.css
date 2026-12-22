@@ -708,6 +708,8 @@ html .inv-sheet-v2 .inv-profit-summary .amount{font-size:15px;font-weight:600;fo
 .visit-card .chip-opt.vp-opt.selected::before{content:"✓";display:inline-block;margin-inline-end:8px;font-weight:600;}
 #main.customer-detail-view .customer-identity-name{margin-bottom:0;font-size:17px;font-weight:600;}
 #main.customer-detail-view .customer-balance-block{margin-top:12px;padding-top:12px;}
+/* Name moved to the header: the balance block is now the card's first child, so drop its top divider and spacing. */
+#main.customer-detail-view .customer-identity-card>.customer-balance-block:first-child{border-top:0;margin-top:0;padding-top:0;}
 #main.customer-detail-view .customer-balance-block .label{font-size:12px;font-weight:400;color:var(--vg-color-text-muted);margin-bottom:2px;font-variant-numeric:tabular-nums;}
 #main.customer-detail-view .customer-balance-value{line-height:1.3;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;}
 #main.customer-detail-view .bp-customer-legacy-debt{margin:6px 0 0 !important;font-size:12px;font-weight:400;color:var(--vg-color-text-muted);font-variant-numeric:tabular-nums;}
