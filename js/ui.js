@@ -362,7 +362,7 @@ function esc(s){
   return String(s===undefined||s===null?'':s)
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
-function toman(n){ return (Math.round(n||0)).toLocaleString('fa-IR'); }
+function toman(n){ return (Math.round(n||0)).toLocaleString('fa-IR').replace(/,/g,'٬'); }
 function balanceStatusWord(balance){
   if(balance>0) return 'بدهکار';
   if(balance<0) return 'بستانکار';

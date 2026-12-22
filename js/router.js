@@ -236,7 +236,10 @@
         for (var i = 0; i < idEls.length; i++) { idEls[i].removeAttribute('id'); }
       } catch (e) {}
       snapMain.id = 'main';
-      if (ghost.firstChild && ghost.firstChild !== snapMain) ghost.firstChild.id = 'page-title';
+      if (ghost.firstChild && ghost.firstChild !== snapMain) {
+        ghost.firstChild.removeAttribute('id');
+        ghost.firstChild.classList.add('ghost-page-title');
+      }
       document.body.appendChild(ghost);
       return ghost;
     } catch (e) {
