@@ -4,7 +4,7 @@ header::before{content:"";position:absolute;top:0;left:0;right:0;bottom:calc(-1 
 header h1{margin:0;position:absolute;top:calc(env(safe-area-inset-top,0px) + 13px);left:50%;transform:translateX(-50%);width:calc(100% - 120px);max-width:calc(100% - 120px);padding:0;box-sizing:border-box;font-weight:600;letter-spacing:.1px;line-height:1.22;color:var(--vg-color-text);font-size:17px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:var(--title-progress,0);filter:blur(calc((1 - var(--title-progress,0)) * 2px));}
 header .header-date{position:absolute;top:calc(env(safe-area-inset-top,0px) + 13px - (10px * var(--header-progress)));left:50%;transform:translateX(-50%);margin:0;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:600;line-height:1.25;color:var(--vg-color-text-muted);pointer-events:none;z-index:5;}
 header:not(.header-root) .header-date{display:none;}
-header.header-root.header-condensed .header-date{top:calc(env(safe-area-inset-top,0px) + 13px);left:16px;right:auto;transform:none;max-width:28%;text-align:left;direction:rtl;unicode-bidi:isolate;font-variant-numeric:tabular-nums;}
+header.header-root.header-condensed .header-date{top:calc(env(safe-area-inset-top,0px) + 13px);left:16px;right:auto;transform:none;max-width:20%;overflow:hidden;text-align:left;direction:rtl;unicode-bidi:isolate;font-variant-numeric:tabular-nums;}
 
 .hdr-btn{position:absolute;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:12;box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;margin:0;padding:0;border:0;border-radius:50%;display:grid;place-items:center;color:var(--vg-color-text);background:rgba(255,255,255,.55);backdrop-filter:saturate(180%) blur(16px);-webkit-backdrop-filter:saturate(180%) blur(16px);box-shadow:0 1px 3px rgba(0,0,0,.08), inset 0 0 0 .5px rgba(255,255,255,.7);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform 140ms cubic-bezier(.22,1,.36,1);}
 .hdr-btn:active{transform:scale(.94);}
@@ -22,8 +22,10 @@ html[data-theme="dark"] header::before{background:transparent;}
 html[data-theme="dark"] .hdr-btn{color:#fff;background:rgba(120,120,128,.32);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12);}
 
 /* Large title: in the page flow, outside #main (view re-renders never wipe it). */
-#page-title{max-width:var(--vg-content-max);margin:0 auto;padding:6px 16px 4px;box-sizing:border-box;background:var(--vg-color-bg);}
-#page-title h1{margin:0;font-size:34px;font-weight:700;line-height:1.12;letter-spacing:.2px;color:var(--vg-color-text);text-align:start;overflow-wrap:anywhere;text-wrap:balance;}
+#page-title,.ghost-page-title{max-width:var(--vg-content-max);margin:0 auto;padding:6px 14px 4px;box-sizing:border-box;background:var(--vg-color-bg);}
+#page-title h1,.ghost-page-title h1{margin:0;font-size:34px;font-weight:700;line-height:1.12;letter-spacing:.2px;color:var(--vg-color-text);text-align:start;overflow-wrap:anywhere;text-wrap:balance;}
 
 /* Large title fades out as it slides under the compact bar (iOS-style). */
-#page-title h1{opacity:calc(1 - var(--title-progress,0));}
+#page-title h1,.ghost-page-title h1{opacity:calc(1 - var(--title-progress,0));}
+#page-title h1,header h1{will-change:opacity;}
+@media (max-width:419px){#page-title,.ghost-page-title{padding-inline:10px;}}
