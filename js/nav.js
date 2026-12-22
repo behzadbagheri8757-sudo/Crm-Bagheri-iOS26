@@ -1119,6 +1119,7 @@ function setHeaderTitle(text, opts){
    change mid-scroll. COLLAPSE_RANGE is the scroll distance (px) over
    which the large title fully collapses into the compact title. */
 var HEADER_COLLAPSE_RANGE = 48;
+var HEADER_TITLE_FADE_RANGE = 24;
 function updateHeaderCondensedState(){
   const header = document.querySelector('header');
   if(!header) return;
@@ -1128,10 +1129,19 @@ function updateHeaderCondensedState(){
   /* Condensed = the large title has scrolled under the compact bar. Decided from
      geometry, not a scroll threshold: the header no longer changes height, so
      this only toggles opacity and never moves #main. */
+  /* Title cross-fade, linked to scroll distance (as in iOS): titleProgress goes
+     0 -> 1 over TITLE_FADE_RANGE px while the large title slides under the bar.
+     It is written to <html> as --title-progress so the compact title (in the
+     header) and the large title (in the page flow) fade together. Geometry
+     only: no layout change, so #main never moves. */
   const bigTitle = document.querySelector('#page-title h1');
-  const condensed = bigTitle
-    ? bigTitle.getBoundingClientRect().bottom <= header.getBoundingClientRect().bottom + 2
-    : progress >= 0.5;
+  let titleProgress = progress;
+  if (bigTitle) {
+    const gap = bigTitle.getBoundingClientRect().bottom - header.getBoundingClientRect().bottom;
+    titleProgress = Math.max(0, Math.min(1, 1 - gap / HEADER_TITLE_FADE_RANGE));
+  }
+  document.documentElement.style.setProperty('--title-progress', titleProgress.toFixed(3));
+  const condensed = titleProgress >= 0.5;
   header.classList.toggle('header-condensed', condensed);
   const date = header.querySelector('#header-date');
   if(date && header.classList.contains('header-root')){
