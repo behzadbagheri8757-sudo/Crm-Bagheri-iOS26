@@ -85,7 +85,7 @@
     return enToFaDigits(String(n));
   }
   function faNum(n, maxFrac) {
-    return Number(n || 0).toLocaleString('fa-IR', { maximumFractionDigits: maxFrac == null ? 1 : maxFrac });
+    return Number(n || 0).toLocaleString('fa-IR', { maximumFractionDigits: maxFrac == null ? 1 : maxFrac }).replace(/,/g,'٬').replace(/\./g,'٫');
   }
   /** {num, unit} — hero shows a big number with a small unit. */
   function splitBig(n) {
@@ -430,7 +430,8 @@
         const d = new Date(reportRange.from + 'T00:00:00');
         d.setDate(d.getDate() + i);
         const iso = isoOfLocalDate(d);
-        pts.push({ label: fa(d.getDate()), title: faDate(iso), value: byDay[iso] || 0 });
+        const jj = isoToJalali(iso);
+        pts.push({ label: fa(jj ? jj.jd : d.getDate()), title: faDate(iso), value: byDay[iso] || 0 });
       }
       return { points: pts, hasPrev: false };
     }
@@ -664,7 +665,8 @@
 
   function trendHtml(trend) {
     chartState = null;
-    if (!trend || trend.points.length < 2) return '';
+    if (!trend) return '';
+    if (trend.points.length < 2) return '<div class="rp-note">برای مشاهدهٔ روند، حداقل دو روز لازم است.</div>';
     const pts = trend.points;
     const n = pts.length;
     let max = 0;
@@ -732,6 +734,9 @@
     chartState = { n: n, points: pts, max: max, X0: X0, X1: X1, Y0: Y0, Y1: Y1, step: step };
 
     const last = pts[n - 1];
+    /* Readout starts on the peak (not today), so it does not sit on the Y-axis label. */
+    const peakIdx = pts.reduce(function (bi, p, i, a) { return p.value > a[bi].value ? i : bi; }, n - 1);
+    const peak = pts[peakIdx];
     const labelIdx =
       n <= 7
         ? pts.map(function (_, i) {
@@ -754,9 +759,9 @@
         : '') +
       '</div>' +
       '<div class="rp-readout" id="rp-readout" aria-live="polite" aria-atomic="true"><span class="rp-readout-title">' +
-      esc(last.title) +
+      esc(peak.title) +
       '</span><span class="rp-readout-val">' +
-      fullToman(last.value) +
+      fullToman(peak.value) +
       '</span></div>' +
       '<div class="rp-chart" id="rp-chart" role="group" tabindex="0" aria-label="نمودار تعاملی روند فروش. برای جابه‌جایی بین روزها از کلیدهای جهت‌دار استفاده کنید." aria-controls="rp-readout">' +
       '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
@@ -812,9 +817,14 @@
       const pr = prevByKey[key];
       const model = describeNetChange(profitNow, pr ? pr.profit : 0, opts.label);
       const short = model.text.replace(/ نسبت به .*$/, '').split('؛')[0];
-      return ' · <span class="rp-delta' + (model.cls ? ' ' + model.cls : '') + '">' + (model.arrow || '') + esc(short) + '</span>';
+      const arrow = model.arrow ? '<span dir="ltr" style="unicode-bidi:isolate">' + model.arrow + '</span> ' : '';
+      return ' · <span class="rp-delta' + (model.cls ? ' ' + model.cls : '') + '">' + arrow + esc(short) + '</span>';
     };
     const byProfit = reportProductSort === 'profit';
+    /* Bar base: total profit in profit mode, period sales in sales mode. */
+    const profitBase = byProfit
+      ? profit.rows.reduce(function (s, r) { return s + Math.max(0, r.profit || 0); }, 0)
+      : (opts.total || 0);
     let list;
     let key;
     if (byProfit) {
@@ -843,7 +853,7 @@
       '<div class="rp-bars">' +
       list
         .map(function (p) {
-          const w = Math.max(3, Math.round((Math.abs(p[key]) / max) * 100));
+          const w = Math.max(3, Math.round((Math.abs(p[key]) / (profitBase > 0 ? profitBase : max)) * 100));
           const margin = p.margin === null || p.margin === undefined ? '—' : faNum(p.margin, 1) + '٪';
           const sub = 'سود ' + compact(p.profit) + ' · حاشیه ' + margin;
           const delta = deltaText(p.key || p.productId || p.name, p.profit);
@@ -884,7 +894,7 @@
             return (
               '<a class="rp-row rp-link" href="#/customer?id=' +
               encodeURIComponent(x.c.id) +
-              '"><span class="rp-rank">' +
+              '"><span class="rp-rank" aria-label="رتبه ' + fa(idx + 1) + '">' +
               fa(idx + 1) +
               '</span><span class="rp-row-main"><span class="rp-row-title">' +
               esc(x.c.name) +
@@ -1189,7 +1199,7 @@
       heroHtml(periodSales, periodCount, periodAvg, cmp) +
       (periodCount ? trendHtml(trend) : '') +
       snapshotHtml(periodCount, periodAvg, periodNetProfit, returnsTotal, periodReceipts, comparison) +
-      (periodCount ? topProductsHtml(topProd, profitRes, { prev: prevProfitRes, label: prevLabel, all: reportProductsAll }) : '') +
+      (periodCount ? topProductsHtml(topProd, profitRes, { prev: prevProfitRes, label: prevLabel, all: reportProductsAll, total: periodSales }) : '') +
       customersHtml(periodCount ? topCust : [], netSales, debtors.length, g.customerDebt) +
       collectionsHtml(received, byMethod, debtors.length, g.customerDebt, topDebtors) +
       inventoryHtml(inventoryValue(), low, zero, negative) +
