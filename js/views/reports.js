@@ -853,9 +853,11 @@
       '<div class="rp-bars">' +
       list
         .map(function (p) {
-          const w = Math.max(3, Math.round((Math.abs(p[key]) / (profitBase > 0 ? profitBase : max)) * 100));
+          const w = Math.max(3, Math.round((Math.abs(p[key]) / max) * 100));
+          const base = profitBase > 0 ? profitBase : max;
+          const share = faNum((Math.abs(p[key]) / base) * 100, 1) + '٪';
           const margin = p.margin === null || p.margin === undefined ? '—' : faNum(p.margin, 1) + '٪';
-          const sub = 'سود ' + compact(p.profit) + ' · حاشیه ' + margin;
+          const sub = (byProfit ? 'سهم ' + share + ' از سود' : 'سهم ' + share + ' از فروش دوره') + ' · سود ' + compact(p.profit) + ' · حاشیه ' + margin;
           const delta = deltaText(p.key || p.productId || p.name, p.profit);
           return (
             '<div class="rp-bar">' +
