@@ -551,8 +551,10 @@ details[open]>summary .rp-sum-chev{transform:rotate(90deg);}
 #main .inv-detail .tx-details{margin:0 0 10px;padding:0 14px;background:var(--vg-color-surface);border:1px solid var(--vg-color-border);border-radius:var(--vg-radius-raised);box-shadow:none;}
 #main .inv-detail .tx-details>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:0;font-size:13px;font-weight:var(--vg-weight-title);cursor:pointer;-webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums;}
 #main .inv-detail .tx-details>summary::-webkit-details-marker{display:none;}
+/* بند الف-۳: نمایش فشرده مقدار سود بدون کارت و label تکراری. */
+.inv-detail .tx-profit-value{padding:10px 14px 12px;font-size:17px;font-weight:600;color:var(--vg-color-text);text-align:center;}
 #main .inv-detail .tx-details>summary::after{content:'';flex:0 0 auto;width:7px;height:7px;margin-inline-end:3px;border-inline-end:2px solid var(--vg-color-text-muted);border-bottom:2px solid var(--vg-color-text-muted);transform:rotate(45deg);transition:transform .2s ease;}
-#main .inv-detail .tx-details[open]>summary::after{transform:rotate(-135deg);}
+#main .inv-detail .tx-details[open]>summary::after{transform:rotate(135deg);} /* بند الف-۴: شورون باز به بالا اشاره کند. */
 #main .inv-detail .tx-details>.cards{display:grid;grid-template-columns:1fr 1fr;gap:.5px;padding:0;overflow:hidden;background:var(--vg-color-divider);border:0;border-radius:12px;box-shadow:none;}
 #main .inv-detail .tx-details>.cards>.card{background:var(--vg-color-surface);border:0;border-radius:0;box-shadow:none;padding:11px 12px;min-width:0;}
 #main .inv-detail .tx-details>.cards>.card.wide,
@@ -1346,7 +1348,8 @@ html[data-theme="dark"] .ds-handle{background:rgba(235,235,245,.36);}
   padding:10px 16px calc(10px + var(--ds-p) * env(safe-area-inset-bottom,0px));box-sizing:border-box;
   background:none;}
 .ds-actions::before{content:"";position:absolute;inset-inline:0;top:-18px;height:18px;pointer-events:none;
-  background:linear-gradient(to top,var(--vg-glass-tint),transparent);opacity:var(--ds-p);}
+  background:linear-gradient(to top,var(--vg-glass-tint),transparent);opacity:var(--ds-p);} /* بند الف-۵-۲: وقتی ناحیه actions خالی است، گرادیان بی‌مصرف رندر نشود. */
+.ds-actions:empty::before{display:none;}
 .ds-act{min-height:44px;padding-inline:6px;font-size:13px;white-space:normal;}
 .ds-act.secondary{background:var(--vg-color-surface);color:var(--vg-color-text);
   border:1px solid var(--vg-color-divider);}
@@ -1420,8 +1423,8 @@ html[data-theme="dark"] .ds-handle{background:rgba(235,235,245,.36);}
 
 
 /* Detent gesture ownership: JS arbitrates vertical sheet drags vs. body scrolling. */
-.ds-sheet{touch-action:pan-x;overscroll-behavior:none;}
-.ds-sheet .ds-body,.ds-sheet .ds-head,.ds-sheet .ds-handle-zone{touch-action:pan-x;overscroll-behavior:none;}
+/* بند الف-۵-۱: ژست‌ها و اسکرول عمودی توسط pointer handler خود DetentSheet مدیریت می‌شوند. */
+.ds-sheet,.ds-sheet .ds-body,.ds-sheet .ds-head,.ds-sheet .ds-handle-zone{touch-action:none;overscroll-behavior:none;}
 
 /* ==========================================================================
    Customer detail — iOS redesign, Phase 1 (colour system, surfaces, action hierarchy).
@@ -1870,7 +1873,7 @@ html[data-theme="dark"] #main .rp-hero-unit,html[data-theme="dark"] #main .rp-ca
 .inv-detail .tx-identity-meta{margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
 .inv-detail .tx-foot-row{display:flex;justify-content:space-between;padding:10px 0;font-size:14px;color:var(--vg-color-text-secondary);}
 .inv-detail .tx-foot-total{font-weight:700;color:var(--vg-color-text);border-top:.5px solid var(--vg-color-divider);}
-.inv-detail .tx-pay-card{padding:4px 0;}
+.inv-detail .tx-pay-card{padding:4px 0;margin-bottom:14px;} /* بند الف-۲: فاصله‌گذاری مستقل کارت پرداخت از جزئیات بعدی. */
 .inv-detail .tx-pay-row{display:flex;justify-content:space-between;align-items:baseline;padding:12px 16px;font-size:15px;}
 .inv-detail .tx-pay-sep{height:.5px;background:var(--vg-color-divider);margin:0 16px;}
 .inv-detail .inv-delete-btn{background:transparent;color:var(--vg-color-danger);border:1px solid var(--vg-color-danger);box-shadow:none;}
