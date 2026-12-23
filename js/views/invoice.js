@@ -367,7 +367,7 @@
 
 
     const invItemsProfit = (inv.items || []).reduce(function (a, it) {
-      return a + ((it.price || 0) - (it.buyPrice || 0)) * (it.qty || 0) - (it.discount || 0);
+      return a + ((it.price || 0) - (it.buyPrice==null?NaN:Number(it.buyPrice))) * (it.qty || 0) - (it.discount || 0);
     }, 0);
     // Use the canonical invoice-level discount calculation so percentage and
     // fixed discounts are treated identically to reports/customerProfit.

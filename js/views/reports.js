@@ -161,7 +161,7 @@
       items.forEach(function (it) {
         const lineNet = (it.qty || 0) * (it.price || 0) - (it.discount || 0);
         const alloc = subtotal > 0 ? (invDisc * lineNet) / subtotal : 0;
-        const profit = ((it.price || 0) - (it.buyPrice || 0)) * (it.qty || 0) - (it.discount || 0) - alloc;
+        const profit = ((it.price || 0) - (it.buyPrice==null?NaN:Number(it.buyPrice))) * (it.qty || 0) - (it.discount || 0) - alloc;
         const sales = lineNet - alloc;
         const k = it.productId || it.name;
         if (!map[k]) map[k] = { productId: it.productId, name: it.name || '—', sales: 0, profit: 0, qty: 0 };
@@ -201,7 +201,7 @@
   function periodInvoiceGrossProfit(invoices) {
     return invoices.reduce(function (sum, inv) {
       const itemsProfit = (inv.items || []).reduce(function (a, it) {
-        return a + ((it.price || 0) - (it.buyPrice || 0)) * (it.qty || 0) - (it.discount || 0);
+        return a + ((it.price || 0) - (it.buyPrice==null?NaN:Number(it.buyPrice))) * (it.qty || 0) - (it.discount || 0);
       }, 0);
       return sum + itemsProfit - invoiceDiscountAmount(inv);
     }, 0);

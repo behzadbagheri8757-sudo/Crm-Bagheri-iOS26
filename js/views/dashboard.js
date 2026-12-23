@@ -19,6 +19,7 @@
 
   /* HTML: برای مبلغ منفی LRM پیش از علامت می‌گذارد تا «-» سمت چپ عدد بماند. */
   function money(v, compact) {
+    if(typeof v==='number'&&!Number.isFinite(v))return 'نامشخص';
     var neg = (Math.round(Number(v) || 0) < 0) ? '\u200E' : '';
     return neg + toman(v, compact) + ' <span class="num-unit">ت</span>';
   }
@@ -494,9 +495,9 @@
     } catch (e) {}
     return '<div class="dashboard-block bp-dashboard-snapshot"><div class="dashboard-block-head"><div class="dash-section-label"><span class="dash-section-ico" aria-hidden="true">' + dashboardIcon('summary',20) + '</span><span>خلاصه امروز</span></div></div>' +
       '<div class="bp-dashboard-snapshot-grid">' +
-      '<div class="bp-dashboard-snapshot-item"><span>فروش (ت)</span><strong>' + toman(sales, true) + '</strong><small>' + enToFaDigits(invoices) + ' فاکتور</small></div>' +
+      '<div class="bp-dashboard-snapshot-item"><span>فروش امروز</span><strong>' + toman(sales, true) + '</strong><small>' + enToFaDigits(invoices) + ' فاکتور · تومان</small></div>' +
       '<div class="bp-dashboard-snapshot-item"><span>ویزیت</span><strong>' + enToFaDigits(visits) + '</strong><small>امروز</small></div>' +
-      '<div class="bp-dashboard-snapshot-item"><span>دریافتی (ت)</span><strong>' + toman(received, true) + '</strong><small>امروز</small></div>' +
+      '<div class="bp-dashboard-snapshot-item"><span>دریافت</span><strong>' + toman(received, true) + '</strong><small>تومان</small></div>' +
       '</div></div>';
   }
 
@@ -684,11 +685,11 @@
 
     root.innerHTML =
       '<div class="dashboard-shell">' +
-      '<div class="dashboard-eyebrow">مرکز فرماندهی روزانه</div>' +
+      '<div class="dayline"><time>'+esc(new Intl.DateTimeFormat('fa-IR',{weekday:'long',day:'numeric',month:'long'}).format(new Date()))+'</time><span id="network-status" role="status">'+(navigator.onLine?'متصل':'آفلاین')+'</span></div>' +
+      todaySnapshot +
       alertBar +
       namedOneOffConversions +
       commitmentsGroupHtml() +
-      todaySnapshot +
       targetHtml(metrics) +
 
       /* A — Today's Focus */
