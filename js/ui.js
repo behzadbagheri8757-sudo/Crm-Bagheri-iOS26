@@ -20,6 +20,7 @@ function fmtQtyDisplay(n){
 }
 
 function enToFaDigits(str){
+  if(str===null||str===undefined) return '';
   const map = {'0':'۰','1':'۱','2':'۲','3':'۳','4':'۴','5':'۵','6':'۶','7':'۷','8':'۸','9':'۹'};
   return String(str).replace(/[0-9]/g, ch=>map[ch]||ch);
 }
@@ -362,7 +363,25 @@ function esc(s){
   return String(s===undefined||s===null?'':s)
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
-function toman(n){ return (Math.round(n||0)).toLocaleString('fa-IR').replace(/,/g,'٬'); }
+/* تابع اصلی قالب‌بندی عدد پولی. ارقام همیشه فارسی؛ جداکنندهٔ هزار ٬.
+   compact=true: میلیون/میلیارد با یک رقم اعشار (ممیز ٫).
+   ref (اختیاری): مقیاس واحد از روی ref گرفته می‌شود و واحد تکرار نمی‌شود،
+   مثلاً toman(sales, true, target) → «۱۰٫۷» وقتی target = ۷۰۰ میلیون است.
+   ۹۹۹٫۹۵ میلیون به «۱ میلیارد» گرد می‌شود. */
+function toman(n, compact, ref){
+  var v = Math.round(Number(n) || 0);
+  if (compact) {
+    var base = Math.abs(ref === undefined ? v : (Math.round(Number(ref) || 0)));
+    var u = base >= 999950000 ? [1000000000, ' میلیارد'] : (base >= 1000000 ? [1000000, ' میلیون'] : null);
+    if (u) {
+      var r = Math.abs(v) / u[0];
+      var x = String(r >= 100 ? Math.round(r) : Math.round(r * 10) / 10).split('.');
+      x[0] = x[0].replace(/\B(?=(\d{3})+(?!\d))/g, '٬');
+      return (v < 0 ? '-' : '') + enToFaDigits(x.join('٫')) + (ref === undefined ? u[1] : '');
+    }
+  }
+  return enToFaDigits(String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '٬'));
+}
 function balanceStatusWord(balance){
   if(balance>0) return 'بدهکار';
   if(balance<0) return 'بستانکار';
