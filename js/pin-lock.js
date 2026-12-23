@@ -22,15 +22,11 @@
   var listenersBound = false;
 
   function readStore() {
-    try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return null;
-      var o = JSON.parse(raw);
-      if (!o || !o.salt || !o.hash) return null;
-      return o;
-    } catch (e) {
-      return null;
-    }
+    const raw=localStorage.getItem(STORAGE_KEY);
+    if(raw===null)return null;
+    const o=JSON.parse(raw);
+    if(!o || !o.salt || !o.hash)throw Error('تنظیمات قفل قابل خواندن نیست');
+    return o;
   }
 
   function writeStore(obj) {
@@ -530,6 +526,7 @@
     return isPinSet();
   }
 
+  clearSessionUnlocked();
   bindLifecycle();
 
   /* Cold start / new page: honor session unlock so in-app navigation does not re-ask PIN */

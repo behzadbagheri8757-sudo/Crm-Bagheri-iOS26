@@ -1369,6 +1369,7 @@ function bindPullToRefresh(){
   });
 
   async function doRefresh(){
+    if(_maintenance||_pendingWrites)return;
     refreshing = true;
     el.classList.add('show', 'ptr-spinning');
     el.classList.remove('ptr-ready');
@@ -1404,8 +1405,10 @@ function waitForCrmDataLoad() {
         '<div class="empty" style="padding:28px 16px;text-align:center;direction:rtl;">' +
         '<div style="font-size:1.05rem;font-weight:500;margin-bottom:8px;">خطا در بارگذاری اطلاعات</div>' +
         '<div style="opacity:.85;margin-bottom:16px;line-height:1.6;">داده‌های CRM خوانده نشد. برنامه با حالت خالی باز نمی‌شود تا از نمایش نادرست جلوگیری شود.</div>' +
+        '<button type="button" class="btn secondary" id="rescue-data">دریافت آرشیو اضطراری محلی</button>' +
         '<button type="button" class="btn" id="crm-load-retry">تلاش مجدد</button>' +
         '</div>';
+      document.getElementById('rescue-data').onclick=exportRescueArchive;
       var btn = document.getElementById('crm-load-retry');
       if (!btn) return;
       btn.addEventListener('click', function onRetry() {
@@ -1437,20 +1440,8 @@ function waitForCrmDataLoad() {
 async function bootSpaShell() {
   try {
     try {
-      var pinConfigured = false;
-      try {
-        pinConfigured = !!(localStorage.getItem('baqeri_pin_lock_v1'));
-      } catch (_e) {}
-      if (pinConfigured) {
-        if (!window.pinLock || typeof window.pinLock.ensureUnlocked !== 'function') {
-          document.body.innerHTML =
-            '<div style="padding:24px;text-align:center;font-family:inherit;direction:rtl;">قفل PIN فعال است اما ماژول قفل بارگذاری نشد. صفحه را دوباره باز کنید.</div>';
-          return;
-        }
-        await window.pinLock.ensureUnlocked();
-      } else if (window.pinLock && typeof window.pinLock.ensureUnlocked === 'function') {
-        await window.pinLock.ensureUnlocked();
-      }
+      if (!window.pinLock?.ensureUnlocked) throw Error('PIN module unavailable');
+      await window.pinLock.ensureUnlocked();
     } catch (pinErr) {
       console.error('pin lock gate failed', pinErr);
       document.body.innerHTML =

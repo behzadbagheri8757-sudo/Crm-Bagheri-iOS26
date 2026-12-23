@@ -198,6 +198,7 @@
   function createRouteGhost(main, direction, prevCanvasWhite) {
     try {
       /* Snapshot the whole body (large title + #main) so the title slides with the page. */
+      if(main.getElementsByTagName('*').length>750)return null;
       const body = document.getElementById('page-body') || main;
       const rect = body.getBoundingClientRect();
       if (!rect.width || !rect.height) return null;
@@ -357,6 +358,9 @@
       saveHashScroll(hash, saved);
 
       const main = document.getElementById('main');
+      const add=document.getElementById('fab');
+      const labels={products:'کالا',customers:'مشتری',invoices:'فاکتور',suppliers:'تأمین‌کننده',visits:'ویزیت',checks:'چک',payments:'دریافت',prospects:'فروشگاه',inventory:'سند انبار'};
+      if(add)add.setAttribute('aria-label','افزودن '+(labels[location.hash.split(/[/?]/)[1]]||'رکورد'));
       const shouldAnimate = !!(handler && main && main.firstChild && direction !== 'none' && !reducedMotion);
 
       // Cancel any transition still in flight before starting a new one —

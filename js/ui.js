@@ -369,6 +369,7 @@ function esc(s){
    مثلاً toman(sales, true, target) → «۱۰٫۷» وقتی target = ۷۰۰ میلیون است.
    ۹۹۹٫۹۵ میلیون به «۱ میلیارد» گرد می‌شود. */
 function toman(n, compact, ref){
+  if(typeof n==='number'&&!Number.isFinite(n))return 'نامشخص';
   var v = Math.round(Number(n) || 0);
   if (compact) {
     var base = Math.abs(ref === undefined ? v : (Math.round(Number(ref) || 0)));
@@ -956,6 +957,8 @@ function askText(title, opts){
     layer.innerHTML = '<div class="confirm-card"><div class="confirm-message" id="' + msgId + '"></div><input type="text" class="ask-text-input" autocomplete="off" enterkeyhint="done"><div class="btn-row"><button type="button" class="btn secondary" data-ask-cancel>انصراف</button><button type="button" class="btn" data-ask-ok>ثبت</button></div></div>';
     layer.querySelector('.confirm-message').textContent = String(title || '');
     const input = layer.querySelector('.ask-text-input');
+    if(opts.secret){input.type='password';input.autocomplete='off';input.spellcheck=false}
+    input.setAttribute('aria-label',String(title));
     input.placeholder = String(opts.placeholder || '');
     root.appendChild(layer);
     function finish(value){
