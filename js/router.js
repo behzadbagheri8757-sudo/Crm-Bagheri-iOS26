@@ -119,8 +119,7 @@
      an older/newer entry with whatever navSeq it was tagged with. */
   let navSeq = 0;
   let lastSeq = 0;
-  let activeGhost = null;
-  let activeGhostTimer = null;
+  let motions = [];
   let lastCommittedHash = '';
   let suppressHashchange = false;
   let allowHashchange = false;
@@ -170,82 +169,9 @@
     }
   }
 
-  /* Cancel/remove any in-flight route-ghost (Navigation Motion Patch).
-     Called at the start of every resolve() so rapid navigation never
-     accumulates ghost layers, timers, or leaves a stale one on screen —
-     see spec section 5 (Transition Interruption). */
-  /* Route slide classes go on #main and on the large title, so both move together. */
   function routeTargets(main) {
     var t = document.getElementById('page-title');
     return t ? [main, t] : [main];
-  }
-
-  function clearActiveGhost() {
-    if (activeGhostTimer) {
-      clearTimeout(activeGhostTimer);
-      activeGhostTimer = null;
-    }
-    if (activeGhost) {
-      try { activeGhost.remove(); } catch (e) {}
-      activeGhost = null;
-    }
-  }
-
-  /* Snapshot the outgoing page (a static HTML clone, not the live node) so
-     it can keep appearing to slide away while the router destroys/replaces
-     the real #main underneath for the incoming route. Purely decorative:
-     aria-hidden + inert + pointer-events:none, cleaned up automatically. */
-  function createRouteGhost(main, direction, prevCanvasWhite) {
-    try {
-      /* Snapshot the whole body (large title + #main) so the title slides with the page. */
-      if(main.getElementsByTagName('*').length>750)return null;
-      const body = document.getElementById('page-body') || main;
-      const rect = body.getBoundingClientRect();
-      if (!rect.width || !rect.height) return null;
-      const ghost = document.createElement('div');
-      ghost.className = 'route-ghost ' + (direction === 'forward' ? 'route-ghost-under' : 'route-ghost-over') +
-        (prevCanvasWhite ? ' route-ghost-canvas-white' : '');
-      ghost.setAttribute('aria-hidden', 'true');
-      try { ghost.inert = true; } catch (e) {}
-      ghost.style.top = rect.top + 'px';
-      ghost.style.left = rect.left + 'px';
-      ghost.style.width = rect.width + 'px';
-      ghost.style.height = rect.height + 'px';
-      // Remember where the outgoing content really was on screen, so the ghost
-      // can be re-aligned to the incoming #main once the header has settled.
-      ghost.__routeTop = rect.top;
-      ghost.__routeHeight = rect.height;
-      // The snapshot wraps the outgoing content in #main so the page's #main-scoped
-      // CSS still applies to the copy (it sits outside the live #main, so without this
-      // the copy painted unstyled, e.g. a raw black chart and bare cards).
-      // Rebuild the snapshot as a <main> with the same classes, so element/ID-scoped
-      // page CSS keeps applying to the copy.
-      const snapMain = document.createElement('main');
-      snapMain.className = String(main.className || '').replace(/route-[\w-]+/g, '').trim();
-      snapMain.innerHTML = main.innerHTML;
-      const liveTitle = document.getElementById('page-title');
-      if (liveTitle) {
-        const titleClone = liveTitle.cloneNode(true);
-        titleClone.className = String(liveTitle.className || '').replace(/route-[\w-]+/g, '').trim();
-        ghost.appendChild(titleClone);
-      }
-      ghost.appendChild(snapMain);
-      // Strip ids from the clone: it briefly coexists with the live #main,
-      // and it must never be an addressable duplicate of anything real.
-      try {
-        var idEls = ghost.querySelectorAll('[id]');
-        for (var i = 0; i < idEls.length; i++) { idEls[i].removeAttribute('id'); }
-      } catch (e) {}
-      snapMain.id = 'main';
-      if (ghost.firstChild && ghost.firstChild !== snapMain) {
-        ghost.firstChild.removeAttribute('id');
-        ghost.firstChild.classList.add('ghost-page-title');
-      }
-      document.body.appendChild(ghost);
-      return ghost;
-    } catch (e) {
-      return null;
-    }
   }
 
   // Canvas background hook (iOS 26 two-tier patch). Independent of the
@@ -270,23 +196,6 @@
     } catch (e) { /* ignore */ }
   }
 
-  /* The ghost is a static snapshot positioned with fixed coordinates. The
-     header height changes when the target page is restored to its scroll
-     position, which moves the real #main; without this the ghost and the
-     incoming page disagree vertically for the whole slide. Keep the snapshot's
-     content at its original on-screen place and move only its clipping edge
-     to the incoming #main's top. */
-  function alignGhostToMain(ghost, main) {
-    const newTop = main.getBoundingClientRect().top;
-    const oldTop = typeof ghost.__routeTop === 'number' ? ghost.__routeTop : newTop;
-    const oldHeight = typeof ghost.__routeHeight === 'number' ? ghost.__routeHeight : 0;
-    const shift = oldTop - newTop;
-    ghost.style.top = newTop + 'px';
-    ghost.style.height = Math.max(0, oldHeight + shift) + 'px';
-    const inner = ghost.firstChild;
-    if (inner) inner.style.marginTop = shift + 'px';
-  }
-
   function resolve() {
     if (resolving) return;
     resolving = true;
@@ -304,10 +213,6 @@
       }
       const hash = location.hash || '#/';
       const { path, params } = parseHash();
-      // Snapshot the OUTGOING canvas before applyCanvasClass() swaps it, so
-      // the ghost can keep painting the background it was captured on.
-      let prevCanvasWhite = false;
-      try { prevCanvasWhite = document.documentElement.classList.contains('vg-canvas-white'); } catch (e) {}
       applyCanvasClass(path);
       const handler = routes.get(path);
 
@@ -363,22 +268,8 @@
       if(add)add.setAttribute('aria-label','افزودن '+(labels[location.hash.split(/[/?]/)[1]]||'رکورد'));
       const shouldAnimate = !!(handler && main && main.firstChild && direction !== 'none' && !reducedMotion);
 
-      // Cancel any transition still in flight before starting a new one —
-      // exactly one active ghost/animation at a time (spec section 5).
-      clearActiveGhost();
-      if (main) {
-        routeTargets(main).forEach(function (e) { e.classList.remove('route-push-enter', 'route-pop-enter', 'route-anim-run'); });
-      }
-
-      // Snapshot the outgoing page BEFORE unmountCurrent()/mount touch the
-      // live #main — the ghost is a static clone, decoupled from the real
-      // node, so it keeps rendering correctly regardless of what happens
-      // to #main right afterward.
-      let ghost = null;
-      if (shouldAnimate) {
-        ghost = createRouteGhost(main, direction, prevCanvasWhite);
-      }
-
+      motions.forEach(m => m.cancel());
+      motions = [];
       unmountCurrent();
 
       if (!handler) {
@@ -393,11 +284,6 @@
       try {
         if (main) {
           main.setAttribute('aria-busy', 'true');
-          if (shouldAnimate) {
-            /* Set the starting off-screen transform BEFORE the incoming
-               view writes its content, so nothing flashes in place first. */
-            routeTargets(main).forEach(function (e) { e.classList.add(direction === 'forward' ? 'route-push-enter' : 'route-pop-enter'); });
-          }
         }
         const result = handler(params);
         if (typeof result === 'function') currentCleanup = result;
@@ -412,30 +298,6 @@
       } finally {
         if (main) {
           main.removeAttribute('aria-busy');
-          if (shouldAnimate) {
-            /* Double rAF: guarantees the browser has actually painted the
-               off-screen starting transform before we flip to the animated
-               end-state, so the transition always has something to animate
-               from (single rAF can coalesce with the current frame). */
-            requestAnimationFrame(function () {
-              requestAnimationFrame(function () {
-                try { routeTargets(main).forEach(function (e) { e.classList.add('route-anim-run'); }); } catch (e) {}
-                if (ghost) { try { ghost.classList.add('route-anim-run'); } catch (e) {} }
-              });
-            });
-            clearTimeout(resolve._transitionTimer);
-            resolve._transitionTimer = setTimeout(function () {
-              try { routeTargets(main).forEach(function (e) { e.classList.remove('route-push-enter', 'route-pop-enter', 'route-anim-run'); }); } catch (e) {}
-            }, 340);
-            activeGhost = ghost;
-            activeGhostTimer = setTimeout(function () {
-              try { if (ghost) ghost.remove(); } catch (e) {}
-              if (activeGhost === ghost) { activeGhost = null; activeGhostTimer = null; }
-            }, 340);
-          } else if (ghost) {
-            // Defensive only: ghost is created solely when shouldAnimate.
-            try { ghost.remove(); } catch (e) {}
-          }
         }
         // Commit the new hash BEFORE restoring scroll. saveActiveScroll() keys
         // its per-route position by lastCommittedHash; if this ran after the
@@ -454,8 +316,15 @@
           saveActiveScroll(saved, false);
         } catch (e) { /* ignore */ }
         syncHeaderToScroll();
-        if (ghost && main) {
-          try { alignGhostToMain(ghost, document.getElementById('page-body') || main); } catch (e) { /* ignore */ }
+        // Animate the incoming surface only. No cloned views or delayed class changes.
+        if (shouldAnimate && typeof main.animate === 'function') {
+          const x = direction === 'forward' ? -14 : 14;
+          for (const el of routeTargets(main)) {
+            motions.push(el.animate([
+              {opacity:.55,transform:'translate3d('+x+'px,0,0)'},
+              {opacity:1,transform:'translate3d(0,0,0)'}
+            ],{duration:195,easing:'cubic-bezier(.22,.74,.24,1)'}));
+          }
         }
         // Second pass after two frames: async views (for example the customer
         // detail's watch reconcile) may repaint and reset scroll position.
