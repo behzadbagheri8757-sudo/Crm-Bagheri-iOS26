@@ -85,6 +85,9 @@
        can clip it. Its bottom edge stops at the tab bar, so the bar is never dimmed. */
     const overlay = root.querySelector('.dash-qa-overlay');
     if (!overlay) return;
+    const dock=capsule.closest('.dash-quick-actions-dock');
+    if(!dock)return;
+    document.body.appendChild(dock);
 
     function haptic() {
       try { if (typeof navigator.vibrate === 'function') navigator.vibrate(10); } catch (_e) {}
@@ -158,6 +161,8 @@
     if (window.visualViewport) window.visualViewport.addEventListener('scroll', onScroll, { passive: true });
 
     global.__dashGlassCapsuleCleanup = function () {
+      dock.remove();
+      global.__dashGlassCapsuleCleanup=null;
       document.removeEventListener('click', onDocumentClick, true);
       document.documentElement.classList.remove('qa-menu-open');
       document.removeEventListener('keydown', onKeyDown);
@@ -868,6 +873,7 @@
     if (typeof ViewHost !== 'undefined' && ViewHost.setRefresh) refreshToken = ViewHost.setRefresh(refreshDashboard);
     return function unmount() {
       cancelled = true;
+      if(global.__dashGlassCapsuleCleanup)global.__dashGlassCapsuleCleanup();
       if (typeof ViewHost !== 'undefined' && ViewHost.clearRefresh) ViewHost.clearRefresh(refreshToken);
       refreshToken = null;
       if (nav) nav.style.display = '';
