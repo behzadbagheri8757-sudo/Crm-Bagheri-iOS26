@@ -1001,24 +1001,54 @@ function renderInPlaceFormOrNotify(html, renderOpts, activationOpts){
   return ok;
 }
 
+function customerStartHtml(type, customers){
+  const title=type==='invoice'?'فاکتور جدید':'ویزیت جدید';
+  return `<section class="customer-start">
+    <div class="start-head"><h2 data-sheet-title>${title}</h2><button type="button" id="inv-cancel">انصراف</button></div>
+    ${customers.length?`<label for="start-search">انتخاب مشتری</label>
+    <input id="start-search" type="search" dir="rtl" autocomplete="off" placeholder="نام فروشگاه، تلفن یا منطقه">
+    <div class="start-count" role="status"></div>
+    <div class="start-results"></div>
+    <select hidden id="form-customer-select" aria-label="انتخاب مشتری"><option value=""></option>${formCustomerOptionsHtml('')}</select>`:''}
+  </section>`;
+}
+function bindCustomerStart(sheet,customers){
+  const search=sheet?.querySelector('#start-search');
+  if(!search)return;
+  const list=sheet.querySelector('.start-results'), select=sheet.querySelector('#form-customer-select');
+  const norm=s=>normalizePersianSearchText(faToEnDigits(String(s||''))).replace(/[\s\u200c-]/g,'');
+  const rows=customers.map(c=>({c,key:[c.name,c.phone,c.ownerName,c.region,c.address].map(norm)}));
+  let limit=40;
+  function refresh(){
+    const q=norm(search.value);
+    const hits=q?rows.filter(r=>r.key.some(s=>s.includes(q))):rows;
+    sheet.querySelector('.start-count').textContent=hits.length?enToFaDigits(String(hits.length))+' مشتری':'مشتری پیدا نشد. نام یا شماره را بررسی کنید.';
+    list.innerHTML=hits.slice(0,limit).map(({c})=>`<button type="button" data-start-id="${esc(c.id)}"><span><strong>${esc(c.name||'بدون نام')}</strong><small>${[c.ownerName,c.region,c.phone].filter(Boolean).map(x=>'<bdi>'+esc(enToFaDigits(String(x)))+'</bdi>').join(' · ')}</small></span><i aria-hidden="true">‹</i></button>`).join('')+(hits.length>limit?'<button type="button" data-load-more>نمایش بیشتر</button>':'');
+    list.scrollTop=0;
+  }
+  search.addEventListener('input',()=>{limit=40;refresh();});
+  list.addEventListener('click',e=>{
+    const row=e.target.closest('button');
+    if(!row)return;
+    if(row.hasAttribute('data-load-more')){
+      const top=list.scrollTop,first=limit;limit+=40;refresh();list.scrollTop=top;
+      list.children[first]?.focus({preventScroll:true});return;
+    }
+    search.blur();
+    select.value=row.dataset.startId;
+    select.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  refresh();
+}
 function openCustomerFirstForm(formType, opts){
   // This is the destination form's first render, not a separate picker sheet.
   // Selecting a customer renders into this exact sheet node without calling openSheet().
   opts = opts || {};
   const customers=activeFormCustomers();
   let formBody='';
-  if(formType==='invoice'){
-    formBody=`<div class="inv-sheet-v2">
-      <div class="inv-header"><button type="button" class="inv-header-btn" id="inv-cancel">انصراف</button><div class="inv-header-title"><span class="inv-header-title-main">فاکتور جدید</span><span class="inv-header-title-sub">پیش‌نویس</span></div><button type="button" class="btn inv-header-save" disabled>ثبت</button></div>
-      <div class="inv-body"><div class="inv-total-chip" aria-disabled="true"><span class="inv-total-chip-label">جمع این فاکتور</span><strong class="inv-total-chip-value">—</strong></div>
-      <div class="inv-section inv-customer-section"><h2 class="inv-section-title">مشخصات مشتری</h2>${formCustomerSectionHtml('',formType)}</div>
-      <div class="inv-section inv-items-section" aria-disabled="true"><div class="inv-items-card-head"><span class="inv-items-card-label">اقلام فاکتور</span></div><div class="inv-items-card"><div class="inv-items"><div class="empty">پس از انتخاب مشتری، اقلام فاکتور فعال می‌شوند.</div></div><button type="button" class="inv-add-line" disabled>+ افزودن کالا</button></div></div>
-      <div class="inv-section inv-details-section" aria-disabled="true"><h2 class="inv-section-title">مشخصات فاکتور</h2><div class="empty">اطلاعات فاکتور پس از انتخاب مشتری نمایش داده می‌شود.</div></div></div></div>`;
-  } else if(formType==='payment'){
+  if(formType==='payment'){
     formBody=`<h3>ثبت تراکنش</h3>${formCustomerSectionHtml('',formType)}<div class="q-block" aria-disabled="true"><div class="q-title">روش پرداخت</div><div class="chip-wrap">${TX_METHOD_CHIPS.map(o=>`<button type="button" class="chip-opt" disabled>${esc(o.label)}</button>`).join('')}</div></div><fieldset disabled><div class="field"><label>تاریخ</label>${shamsiDateInputHTML('f-date',todayISO())}</div><div class="field"><label>مبلغ (تومان)</label><input type="text" inputmode="decimal" placeholder="پس از انتخاب مشتری"></div><div class="field"><label>توضیح (اختیاری)</label><input placeholder=""></div></fieldset><div class="empty">پس از انتخاب مشتری، روش پرداخت و جزئیات دریافت فعال می‌شوند.</div>`;
-  } else {
-    formBody=`<h3>ثبت ویزیت</h3>${formCustomerSectionHtml('',formType)}<fieldset disabled><div style="display:flex;gap:8px;"><div class="field" style="flex:1;"><label>تاریخ</label>${shamsiDateInputHTML('f-date',todayISO())}</div><div class="field" style="flex:1;"><label>ساعت</label><input type="time" value="${nowHHMM()}"></div></div><div class="visit-card-stage"><div class="empty">مراحل و نتیجهٔ ویزیت پس از انتخاب مشتری فعال می‌شوند.</div></div><div class="btn-row"><button type="button" class="btn" disabled>ثبت و پایان</button></div></fieldset>`;
-  }
+  } else { formBody=customerStartHtml(formType,customers); }
   const emptyNotice=!customers.length
     ? '<div class="empty">مشتری فعال برای انتخاب وجود ندارد. ابتدا از بخش مشتریان، یک مشتری فعال ثبت کنید.</div><div class="btn-row"><a class="btn secondary" href="#/customers">رفتن به مشتریان</a></div>'
     : '';
@@ -1036,6 +1066,7 @@ function openCustomerFirstForm(formType, opts){
     const genericClose=document.getElementById('closeX');
     if(genericClose) genericClose.style.display='none';
   }
+  if(formType!=='payment') bindCustomerStart(presentedSheet,customers);
   // Cancel works before a customer is chosen. Nothing has been entered yet (every field is
   // disabled), so there is nothing to protect: close directly. This was previously bound
   // only inside the non-invoice branch, so invoice cancel did nothing until a customer was picked.
@@ -2471,7 +2502,7 @@ function openAddVisit(cid, opts){
     const cur = state.pendingProductId ? currentOffer(state.pendingProductId) : null;
 
     if (step === 'kind') {
-      html = '<div class="visit-card visit-card-enter" data-visit-step="kind"><div class="q-title">نوع ویزیت</div><div class="chip-wrap">' + KIND_CHIPS.map(function (o) { return chipBtn('kind', o.value, o.label, state.kind === o.value); }).join('') + '</div></div>';
+      html = '<div class="visit-card visit-card-enter" data-visit-step="kind"><div class="q-title">نوع ویزیت را انتخاب کنید</div><div class="chip-wrap">' + KIND_CHIPS.map(function (o) { return chipBtn('kind', o.value, o.label, false); }).join('') + '</div></div>';
     } else if (step === 'outcome') {
       const accepted = (state.offeredProducts || []).some(function (op) { return op && op.reaction === 'accepted'; });
       const noProducts = !(state.offeredProducts || []).length;
@@ -2571,7 +2602,7 @@ function openAddVisit(cid, opts){
     const handle = vSheet.querySelector(':scope > .sheet-handle');
     const closeX = vSheet.querySelector(':scope > #closeX');
     if (handle) hdr.insertBefore(handle, hdr.firstChild);
-    if (closeX) { closeX.classList.add('hdr-btn'); hdr.appendChild(closeX); }
+    if (closeX) { closeX.style.display=''; closeX.classList.add('hdr-btn'); hdr.appendChild(closeX); }
     const backBtn = hdr.querySelector('[data-visit-hdr-back]');
     if (backBtn) backBtn.addEventListener('click', function () {
       if (state.backStep) { state.step = state.backStep; renderStage(); }
@@ -2905,7 +2936,7 @@ function openInvoiceForm(cid, editInv, opts){
   if(data.products.length===0){
     const noProductsMessage=`برای ${editInv?'ویرایش':'ثبت'} فاکتور، حداقل یک جنس باید تو تب «اجناس و انبار» ثبت شده باشه.`;
     if(opts && opts._inPlaceCustomerActivation){
-      const noProductsHtml=`<div class="inv-sheet-v2"><div class="inv-header"><button type="button" class="inv-header-btn" id="inv-cancel">انصراف</button><div class="inv-header-title"><span class="inv-header-title-main">فاکتور جدید</span><span class="inv-header-title-sub">پیش‌نویس</span></div></div><div class="inv-body"><div class="empty">${noProductsMessage}</div></div></div>`;
+      const noProductsHtml=`<div class="inv-sheet-v2"><div class="inv-header"><button type="button" class="inv-header-btn" id="inv-cancel">انصراف</button><div class="inv-header-title"><span class="inv-header-title-main" data-sheet-title>فاکتور جدید</span><span class="inv-header-title-sub">پیش‌نویس</span></div></div><div class="inv-body"><div class="empty">${noProductsMessage}</div></div></div>`;
       if(!renderInPlaceFormOrNotify(noProductsHtml,{dirtyCheck:false},opts)) return;
       const cancel=document.getElementById('inv-cancel');
       if(cancel) cancel.addEventListener('click',async()=>{ if(await window.__requestAppExit('invoice-cancel')) closeModal(); });
@@ -3427,7 +3458,7 @@ function openInvoiceForm(cid, editInv, opts){
         <div class="inv-header">
           <button type="button" class="inv-header-btn" id="inv-cancel">انصراف</button>
           <div class="inv-header-title">
-            <span class="inv-header-title-main">${editInv?'ویرایش فاکتور':'فاکتور جدید'}</span>
+            <span class="inv-header-title-main" data-sheet-title>${editInv?'ویرایش فاکتور':'فاکتور جدید'}</span>
             <span class="inv-header-title-sub">${editInv?('#'+esc(String(editInv.number||'—'))):'پیش‌نویس'}</span>
           </div>
           <button type="button" class="btn inv-header-save" id="save-invoice">${editInv?'ذخیره':'ثبت'}</button>
