@@ -431,7 +431,7 @@
         d.setDate(d.getDate() + i);
         const iso = isoOfLocalDate(d);
         const jj = isoToJalali(iso);
-        pts.push({ label: fa(jj ? jj.jd : d.getDate()), title: faDate(iso), value: byDay[iso] || 0 });
+        pts.push({ label: fa(jj ? jj[2] : d.getDate()), title: faDate(iso), value: byDay[iso] || 0 });
       }
       return { points: pts, hasPrev: false };
     }

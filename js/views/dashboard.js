@@ -685,7 +685,7 @@
 
     root.innerHTML =
       '<div class="dashboard-shell">' +
-      '<div class="dayline"><time>'+esc(new Intl.DateTimeFormat('fa-IR',{weekday:'long',day:'numeric',month:'long'}).format(new Date()))+'</time><span id="network-status" role="status">'+(navigator.onLine?'متصل':'آفلاین')+'</span></div>' +
+      '<div class="dayline"><time>'+esc(document.getElementById('header-date')?.dataset?.fullText || new Intl.DateTimeFormat('fa-IR',{weekday:'long',day:'numeric',month:'long'}).format(new Date()))+'</time><span id="network-status" role="status">'+(navigator.onLine?'متصل':'آفلاین')+'</span></div>' +
       todaySnapshot +
       alertBar +
       namedOneOffConversions +

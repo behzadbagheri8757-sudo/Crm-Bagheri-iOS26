@@ -77,7 +77,7 @@
     const storageError=localStorage.getItem('baqeri_auto_error');
     root.innerHTML = `
       <section class="health-panel" aria-label="سلامت اطلاعات">
-        <h2>وضعیت اطلاعات <bdi>v190.0 RC1</bdi></h2>
+        <h2>وضعیت اطلاعات <bdi>v190.0 RC3</bdi></h2>
         <dl>
         <div><dt>پشتیبان داخلی</dt><dd>${esc(fmtDate(auto))}</dd></div>
         <div><dt>آخرین ارسال فایل</dt><dd>${esc(fmtDate(exp))}</dd></div>
