@@ -110,3 +110,122 @@
   html:root{--vg-glass-tint:var(--vg-color-surface);--vg-glass-blur:none;--vg-color-divider:currentColor}
   html #bottom-nav.bottom-nav,html .more-sheet,html .dash-glass-capsule{background:var(--vg-color-surface);backdrop-filter:none;-webkit-backdrop-filter:none}
 }
+
+/* RC2 • presentation only. Never apply app chrome to paper documents. */
+@media screen {
+  /* Keep the actions over the toolbar, outside the scrolling ledger. */
+  body:has(.dashboard-shell) header.header-root #header-date{display:none}
+  #main .dashboard-shell .dash-quick-actions-dock{
+    top:calc(env(safe-area-inset-top,0px) + 5px);bottom:auto;inset-inline-end:12px;
+    z-index:36;
+  }
+  #main .dash-glass-capsule{
+    --qa-h-bar:46px;--qa-w-closed:138px;--qa-w-compact:46px;
+    transform-origin:top left;background:var(--vg-color-surface);padding:0;
+    color:var(--vg-color-primary);box-shadow:0 2px 8px #0001;
+  }
+  #main .dash-glass-capsule[data-open=true]{
+    padding:5px;max-height:calc(100dvh - 100px - env(safe-area-inset-top,0px));overflow-y:auto;
+    box-shadow:0 8px 26px #0002
+  }
+  #main .dash-glass-trigger{color:inherit}
+  #main .dashboard-shell .dash-commitments>.cm-cards:last-child{margin-bottom:0}
+  #main .dashboard-shell .bp-dashboard-snapshot-grid .bp-dashboard-snapshot-item:nth-child(3){
+    border-inline-start:1px solid #ffffff36;padding-inline-start:18px
+  }
+  #main .dashboard-shell .bp-dashboard-snapshot-item :is(strong,small){letter-spacing:normal}
+  #main .dashboard-shell :is(.dash-section-label,.bp-dashboard-alert-label){font-size:.875rem;font-weight:600}
+  #main .dashboard-shell .dash-section-label{margin-block:4px}
+  /* Align controls without changing the horizontal overflow of long filter strips. */
+  #main .ios-seg.ios-seg>.ios-seg-item,#modalRoot .ios-seg.ios-seg>.ios-seg-item{
+    min-height:44px;min-width:44px;font-size:.84375rem;line-height:1.55;padding-inline:10px
+  }
+  #main .ios-seg.ios-seg{border-radius:25px;height:auto}
+  #main .lp-sort select{
+    height:44px;min-height:44px;color:var(--vg-color-text);background:var(--vg-color-surface);
+    font-family:inherit;font-size:.875rem;font-weight:500;line-height:1.5;
+    padding:0 12px;border:1px solid var(--vg-color-divider);border-radius:16px;
+    appearance:auto;-webkit-appearance:menulist
+  }
+  #main .lp-sort label{font-size:.8125rem}
+  #main :is(.bp-target-strip-settings,#set-target-btn,.section-action,.rp-sec-link,#open-tech-info,.tx-cust-link){
+    display:inline-flex;align-items:center;min-height:44px;min-width:44px;font-size:.875rem;
+    line-height:1.55;max-width:100%;height:auto;overflow-wrap:anywhere;white-space:normal
+  }
+  #main .rp-sec-link{padding-inline:6px;overflow:visible}
+  #main :is(.customer-row-balance-label,.label,.answer-index){font-size:.8125rem;line-height:1.6}
+  #main .ledger-row .tx-row-total{font-weight:650;line-height:1.6}
+  #main .invoice-row-remain .tx-row-meta{font-size:.9375rem;font-weight:600}
+  #main .invoice-row-label{font-size:.8125rem;line-height:1.6}
+  /* Pending cheque controls used to leave ~35px for the entire party name. */
+  #main #check-list .ledger-row.tx-row:has([data-toggle-check]){
+    display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:16px
+  }
+  #main #check-list .ledger-row:has([data-toggle-check])>.filler{display:none}
+  #main #check-list .ledger-row:has([data-toggle-check])>.name{
+    width:100%;max-width:none;display:block;text-align:start
+  }
+  #main #check-list .ledger-row .name a.tx-row-title{
+    display:flex;align-items:center;min-height:44px;white-space:normal;
+    overflow-wrap:anywhere;max-width:none;line-height:1.6;-webkit-line-clamp:unset
+  }
+  #main #check-list .ledger-row .name .sub{display:block;white-space:normal;font-size:.875rem;overflow-wrap:anywhere}
+  #main #check-list .ledger-row:has([data-toggle-check]) .tx-row-amount{
+    display:flex;flex-direction:row;align-items:center;gap:8px;width:100%;max-width:none;flex-wrap:wrap
+  }
+  #main #check-list .tx-row-amount .tx-row-total{margin-inline-end:auto;font-size:1.0625rem}
+  #main #check-list .tx-status-btn{padding-inline:14px}
+  /* Action hierarchy and readable colours in both themes. */
+  html #main .btn.inv-delete-btn:enabled{
+    background:var(--vg-color-surface);border:1px solid var(--vg-color-danger);color:var(--vg-color-danger)
+  }
+  html[data-theme=dark] #modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet)>.btn-row:last-child>.btn:only-child:enabled,
+  html[data-theme=dark] #main .btn:not(.secondary,.danger,.inv-delete-btn):enabled,
+  html[data-theme=dark] #modalRoot .form-sheet .chip-opt.selected{
+    background:var(--cta);color:white
+  }
+  #modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet)>.btn-row:last-child:has(>#save-check,>#save-customer){
+    position:sticky;bottom:0;background:var(--vg-color-surface);
+    padding-block:8px max(8px,env(safe-area-inset-bottom,0px));z-index:3;border-radius:14px
+  }
+  #modalRoot .sheet:has(#save-customer,#save-check){scroll-padding-bottom:98px}
+  #modalRoot .pp-tx-toggle #f-oneoff{width:22px;height:22px;flex:none;accent-color:var(--cta)}
+  #modalRoot .inv-header-title-sub{font-size:.8125rem}
+  #modalRoot .inv-customer-phone{display:inline-flex;align-items:center;min-height:44px;direction:ltr}
+  #modalRoot .sheet .field>label{font-weight:500}
+  html #bottom-nav.bottom-nav{background:color-mix(in srgb,var(--vg-color-surface) 94%,transparent)}
+  html header.header-condensed{background:color-mix(in srgb,var(--vg-color-bg) 96%,transparent)}
+}
+@media screen {
+  /* Let the fixed dock participate in the toolbar stacking context. */
+  html body #main:has(>.dashboard-shell){z-index:auto}
+  html #main .dashboard-shell .dash-health-row .dash-health-value{
+    width:auto;min-width:0;order:0;white-space:normal;text-align:end;overflow-wrap:anywhere
+  }
+  #main .dashboard-shell .dash-health-label{flex:0 0 auto}
+  #main :is(#payment-chips,#check-chips,#visit-chips,#prospect-chips,#product-chips).ios-seg{
+    margin-inline:0;padding-inline:3px;max-width:100%;width:100%
+  }
+  #main .rp-card>.rp-sec-head .rp-sec-link::before{inset:0}
+  html #main :is(.rp-chart-hint,.rp-ylab,.rp-axis,.rp-stat-lab,.cd-unit),
+  html #main .rp-card>.rp-sec-head .rp-chart-hint{font-size:.8125rem;line-height:1.55}
+  #main .rp-range-item input.shamsi-date-field{min-height:44px;font-size:1rem}
+  #main .tx-row-edit{
+    font-family:inherit;font-size:.875rem;font-weight:600;line-height:1.5;min-height:44px;padding-inline:14px;border:0;
+    color:var(--vg-color-primary);background:var(--vg-color-primary-soft);border-radius:16px
+  }
+  #modalRoot .sheet:has(#save-customer,#save-check){
+    max-height:calc(96dvh - env(safe-area-inset-top,0px));scroll-padding-bottom:100px
+  }
+  #modalRoot .sheet:not(.inv-sheet-host):not(.form-sheet)>.btn-row:last-child:has(>#save-check,>#save-customer){
+    bottom:-1px;margin-inline:-16px;padding-inline:16px;border-radius:0;
+    background:var(--vg-color-surface);box-shadow:0 -1px 0 var(--vg-color-divider),0 20px 0 var(--vg-color-surface)
+  }
+  html #modalRoot .dp-stepper .dp-step{min-width:44px;width:44px}
+  html #modalRoot .sheet .chip-opt,html .ask-text-input{min-height:44px}
+  #modalRoot .inv-row-label[for=f-due-toggle]{display:flex;align-items:center;min-height:44px;gap:4px;flex-wrap:wrap}
+}
+@media screen {
+  #main .rp-row .rp-row-title{white-space:normal;overflow-wrap:anywhere;line-height:1.6}
+  html #modalRoot .sheet button.chip-opt:is([data-days],[data-pp-days],[data-dp-days]),html #modalRoot .sheet .chip-wrap>.chip-opt{min-height:44px!important}
+}
