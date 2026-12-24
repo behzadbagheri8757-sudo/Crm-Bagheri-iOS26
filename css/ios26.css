@@ -115,20 +115,20 @@
 @media screen {
   /* Keep the actions over the toolbar, outside the scrolling ledger. */
   body:has(.dashboard-shell) header.header-root #header-date{display:none}
-  #main .dashboard-shell .dash-quick-actions-dock{
+  body>.dash-quick-actions-dock{
     top:calc(env(safe-area-inset-top,0px) + 5px);bottom:auto;inset-inline-end:12px;
     z-index:36;
   }
-  #main .dash-glass-capsule{
+  body>.dash-quick-actions-dock .dash-glass-capsule{
     --qa-h-bar:46px;--qa-w-closed:138px;--qa-w-compact:46px;
     transform-origin:top left;background:var(--vg-color-surface);padding:0;
     color:var(--vg-color-primary);box-shadow:0 2px 8px #0001;
   }
-  #main .dash-glass-capsule[data-open=true]{
+  body>.dash-quick-actions-dock .dash-glass-capsule[data-open=true]{
     padding:5px;max-height:calc(100dvh - 100px - env(safe-area-inset-top,0px));overflow-y:auto;
     box-shadow:0 8px 26px #0002
   }
-  #main .dash-glass-trigger{color:inherit}
+  body>.dash-quick-actions-dock .dash-glass-trigger{color:inherit}
   #main .dashboard-shell .dash-commitments>.cm-cards:last-child{margin-bottom:0}
   #main .dashboard-shell .bp-dashboard-snapshot-grid .bp-dashboard-snapshot-item:nth-child(3){
     border-inline-start:1px solid #ffffff36;padding-inline-start:18px
@@ -291,4 +291,41 @@
 }
 @media screen and (max-width:389px){
  #modalRoot .inv-sheet-v2 .inv-line-fields{display:grid;grid-template-columns:1fr;gap:10px}
+}
+@media screen{
+#main .rp-page .rp-hero{background:linear-gradient(125deg,#135d62,#122f47);padding:20px;border-radius:24px;color:white}
+#main .rp-page .rp-hero :is(.rp-hero-num,.rp-hero-label,.rp-hero-unit,.rp-hero-sub,.rp-delta){color:white}
+.bi-wrap{--a:var(--vg-color-primary);--b:var(--vg-color-success);display:grid;grid-template-columns:minmax(0,1fr);gap:14px;line-height:1.75;font-size:15px}
+.bi-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bi-stats>div,.bi-box{background:var(--vg-color-surface);border-radius:21px;padding:16px;box-shadow:var(--vg-shadow-group);min-width:0}
+.bi-stats>div{padding:12px 14px}
+.bi-wrap small,.bi-axis,.bi-note{display:block;color:var(--vg-color-text-secondary);font-size:13px}
+.bi-wrap strong{display:block;margin-top:3px;font-size:17px;font-weight:650;overflow-wrap:anywhere}
+.bi-wrap b,.bi-wrap strong{font-variant-numeric:tabular-nums;unicode-bidi:isolate}
+.bi-wrap h3{margin:0 0 2px;font-size:18px}
+.bi-wrap button{font:inherit;border:0;background:transparent;color:inherit;min-height:44px}
+.bi-switch,.bi-chart,.bi-axis,.bi-link,.bi-read div,.bi-bar{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.bi-switch{background:var(--vg-color-surface-soft);padding:3px;border-radius:17px;margin-bottom:16px}
+.bi-switch button{flex:1;padding:0 4px;border-radius:14px;font-size:14px}
+.bi-switch button[aria-pressed=true]{background:var(--vg-color-surface);color:var(--a);font-weight:650;box-shadow:0 1px 5px #0001}
+.bi-chart{margin-top:16px;height:135px;gap:0;background:repeating-linear-gradient(to top,var(--vg-color-divider) 0 1px, transparent 1px 33.75px)}
+.bi-chart button{flex:1;display:flex;align-items:end;justify-content:center;height:100%;padding:0 3px;gap:3px;min-width:0;border-radius:9px}
+.bi-chart button[aria-pressed=true]{background:var(--vg-color-primary-soft)}
+.bi-chart i{display:block;width:40%;max-width:38px;border-radius:5px 5px 0 0;background:var(--a)}
+.bi-chart i+i{background:var(--b)}
+.bi-axis{padding:6px 0;direction:rtl}
+.bi-read{padding:12px 14px;background:var(--vg-color-surface-soft);border-radius:16px}
+.bi-read div{justify-content:flex-start}
+.bi-read div:before{content:'';width:10px;height:10px;border-radius:3px;background:var(--a)}
+.bi-read div+div:before{background:var(--b)}
+.bi-read b{margin-inline-start:auto}
+.bi-link,.bi-wrap summary{cursor:pointer;min-height:48px;padding:11px 0;color:var(--vg-color-text);text-decoration:none}
+.bi-wrap summary{font-weight:600}
+.bi-wrap details.bi-box{padding-block:7px}
+.bi-link{border-bottom:1px solid var(--vg-color-divider);flex-wrap:wrap}
+.bi-link b{color:var(--a);font-size:14px}
+.bi-bar{flex-wrap:wrap;margin:15px 0;font-size:14px}
+.bi-bar i{width:100%;height:8px;background:var(--vg-color-surface-soft);border-radius:8px}
+.bi-bar em{display:block;height:100%;background:var(--a);border-radius:8px}
+.bi-note{padding:0 8px}
 }
