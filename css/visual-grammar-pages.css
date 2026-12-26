@@ -1285,7 +1285,7 @@ html[data-theme="dark"] .ds-handle{background:rgba(235,235,245,.36);}
 .ds-head{flex:none;display:grid;grid-template-columns:minmax(0,1fr);row-gap:0;align-items:start;padding:0 16px 12px;box-sizing:border-box;touch-action:none;}
 .ds-head-main{display:grid;grid-template-columns:minmax(0,1fr) max-content;column-gap:12px;align-items:center;grid-column:1;grid-row:2;box-sizing:border-box;padding:16px 18px 14px;border-radius:22px;background:linear-gradient(115deg,#125e62,#143047);color:#fff;box-shadow:0 6px 18px rgba(20,48,71,.22);}
 .ds-head-main>.ds-title{grid-column:1;grid-row:1;align-self:center;}
-.ds-head-tools{grid-column:1;grid-row:1;justify-self:end;display:flex;align-items:center;justify-content:flex-end;gap:4px;margin:-26px 0 0;}
+.ds-head-tools{grid-column:1;grid-row:1;justify-self:end;display:flex;align-items:center;justify-content:flex-end;gap:4px;margin:-22px 0 10px;}
 .ds-title{margin:0;font-size:16px;font-weight:600;line-height:1.4;color:var(--vg-color-text);
   overflow-wrap:anywhere;word-break:break-word;outline:none;
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
@@ -1920,3 +1920,9 @@ html[data-theme="dark"] #main .rp-hero-unit,html[data-theme="dark"] #main .rp-ca
 #main.customer-detail-view > .card.customer-identity-card .customer-balance-block,
 #main.customer-detail-view > .card.customer-identity-card .customer-identity-meta,
 #main.customer-detail-view > .card.customer-identity-card .bp-customer-health{border-top-width:1px;border-top-style:solid;border-top-color:rgba(255,255,255,.4);}
+
+/* Customer identity hero, list geometry: no line above the balance, and every row divider
+   runs the same inset width as the first two (rows no longer bleed past the card padding). */
+#main.customer-detail-view > .card.customer-identity-card .customer-balance-block{border-top:0;}
+#main.customer-detail-view > .card.customer-identity-card .customer-identity-meta .cd-meta-row{margin-inline:0;padding:12px 0;}
+#main.customer-detail-view > .card.customer-identity-card .customer-identity-meta .cd-meta-row+.cd-meta-row{background-image:linear-gradient(rgba(255,255,255,.4),rgba(255,255,255,.4));background-repeat:no-repeat;background-position:left top;background-size:100% .5px;}
