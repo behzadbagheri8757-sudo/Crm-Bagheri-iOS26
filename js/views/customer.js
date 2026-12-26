@@ -1410,16 +1410,14 @@
         detailBtn('payment', 'ثبت پرداخت', 'act-pay') +
         detailBtn('visit', 'ثبت ویزیت', 'act-visit') +
       '</div>' +
-      '<div class="bp-customer-secondary-title">سایر عملیات</div><div class="bp-customer-secondary-actions">' +
-        '<div class="btn-row cust-actions-secondary" style="margin-bottom:0;">' +
-          '<button type="button" class="btn small secondary" id="act-check">ثبت چک</button>' +
-          '<button type="button" class="btn small secondary" id="act-edit">ویرایش مشتری</button>' +
-          '<button type="button" class="btn small secondary" id="act-location">اختصاص موقعیت</button>' +
-          '<button type="button" class="btn small secondary" id="act-print-statement">صورت‌حساب</button>' +
-          '<button type="button" class="btn small secondary" id="act-toggle-active">' + (c.active === false ? 'فعال‌سازی مشتری' : 'غیرفعال‌سازی مشتری') + '</button>' +
-        '</div>' +
+      '<div class="btn-row" style="margin-bottom:0;">' +
+        '<button type="button" class="btn secondary" id="act-more">سایر عملیات ›</button>' +
       '</div>' +
 
+
+      focus.html +
+      followUpTopHtml +
+      behaviorHtml +
       '<h3 class="sub-title customer-detail-helper-title">خلاصه مالی</h3>' +
       '<div class="cards cust-metrics">' +
         '<div class="cd-metric-cell"><div class="label">مجموع خرید</div><div class="value">' + toman(t.invTotal) + ' <span class="cd-unit">ت</span></div></div>' +
@@ -1429,10 +1427,6 @@
         '<div class="cd-metric-cell"><div class="label">تعداد فاکتور</div><div class="value">' + invs.length + '</div></div>' +
         '<div class="cd-metric-cell"><div class="label">سود مشتری</div><div class="value">' + toman(profit) + ' <span class="cd-unit">ت</span></div></div>' +
       '</div>' +
-
-      focus.html +
-      followUpTopHtml +
-      behaviorHtml +
       (currentSection ? '' : '<div class="cd-records-nav">' +
         watchRowHtml + behaviorRowHtml + productHistory.row + invoiceRowHtml + paymentRowHtml + checkRowHtml + visitRowHtml + ackRowHtml + rejectionRowHtml + historyRowHtml +
         '</div>') +
@@ -1457,45 +1451,56 @@
       visitSecBtn.onclick = function () {
         openAddVisit(c.id);
       };
-    document.getElementById('act-check').onclick = function () {
-      openAddCheck(c.id);
-    };
-    document.getElementById('act-edit').onclick = function () {
-      openAddCustomer(c.id);
-    };
-    document.getElementById('act-location').onclick = function () {
-      openLocationAssignSheet({
-        title: 'اختصاص موقعیت — ' + c.name,
-        currentLocationId: c.locationId || null,
-        onSave: async function (locationId) {
-          await setCustomerLocation(c.id, locationId);
-          showToast('موقعیت ذخیره شد');
-          render();
-        },
+    function openMoreActionsSheet() {
+      if (typeof openSheet !== 'function') return;
+      var toggleLabel = c.active === false ? 'فعال‌سازی مشتری' : 'غیرفعال‌سازی مشتری';
+      openSheet('<div class="sheet-title">سایر عملیات</div>' +
+        '<div class="cust-more-list">' +
+          '<button type="button" class="btn secondary" data-more-action="check">ثبت چک</button>' +
+          '<button type="button" class="btn secondary" data-more-action="edit">ویرایش مشتری</button>' +
+          '<button type="button" class="btn secondary" data-more-action="location">اختصاص موقعیت</button>' +
+          '<button type="button" class="btn secondary" data-more-action="print">صورت‌حساب</button>' +
+          '<button type="button" class="btn secondary" data-more-action="toggle">' + toggleLabel + '</button>' +
+        '</div>');
+      var host = document.getElementById('modalRoot') || document;
+      host.querySelectorAll('[data-more-action]').forEach(function (b) {
+        b.onclick = function () { runMoreAction(b.getAttribute('data-more-action')); };
       });
-    };
-    const printBtn = document.getElementById('act-print-statement');
-    if (printBtn) {
-      printBtn.onclick = function () {
-        if (typeof printCustomerStatement === 'function') printCustomerStatement(c.id);
-      };
     }
-    const toggleActiveBtn = document.getElementById('act-toggle-active');
-    if (toggleActiveBtn) {
-      toggleActiveBtn.onclick = async function (ev) {
-        await withSubmitGuard(ev.currentTarget, async () => {
-          const willDeactivate = c.active !== false;
-          const msg = willDeactivate
-            ? 'این مشتری غیرفعال شود؟ اطلاعات، فاکتورها، پرداخت‌ها، چک‌ها و سوابق او حذف نخواهد شد.'
-            : 'مشتری «' + c.name + '» دوباره فعال شود؟';
-          if (!(await appConfirm(msg))) throw new Error('validation');
-          c.active = (c.active === false) ? true : false;
-          await saveData();
-          drawCustomerPage(rootEl || root);
-          showToast(c.active === false ? 'مشتری غیرفعال شد' : 'مشتری فعال شد');
-        });
-      };
+    function runMoreAction(key) {
+      if (typeof closeModal === 'function') closeModal();
+      setTimeout(function () {
+        if (key === 'check') openAddCheck(c.id);
+        else if (key === 'edit') openAddCustomer(c.id);
+        else if (key === 'location') {
+          openLocationAssignSheet({
+            title: 'اختصاص موقعیت — ' + c.name,
+            currentLocationId: c.locationId || null,
+            onSave: async function (locationId) {
+              await setCustomerLocation(c.id, locationId);
+              showToast('موقعیت ذخیره شد');
+              render();
+            },
+          });
+        }
+        else if (key === 'print') { if (typeof printCustomerStatement === 'function') printCustomerStatement(c.id); }
+        else if (key === 'toggle') toggleCustomerActive();
+      }, 300);
     }
+    async function toggleCustomerActive() {
+      await withSubmitGuard(null, async () => {
+        const willDeactivate = c.active !== false;
+        const msg = willDeactivate
+          ? 'این مشتری غیرفعال شود؟ اطلاعات، فاکتورها، پرداخت‌ها، چک‌ها و سوابق او حذف نخواهد شد.'
+          : 'مشتری «' + c.name + '» دوباره فعال شود؟';
+        if (!(await appConfirm(msg))) throw new Error('validation');
+        c.active = (c.active === false) ? true : false;
+        await saveData();
+        drawCustomerPage(rootEl || root);
+        showToast(c.active === false ? 'مشتری غیرفعال شد' : 'مشتری فعال شد');
+      });
+    }
+    document.getElementById('act-more').onclick = openMoreActionsSheet;
     bindWatchFollowUps(root, id);
   }
 
