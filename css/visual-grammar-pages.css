@@ -1893,3 +1893,11 @@ html[data-theme="dark"] #main .rp-hero-unit,html[data-theme="dark"] #main .rp-ca
   background:var(--vg-color-surface);box-shadow:var(--vg-shadow-group);
 }
 .ds-sheet .ds-body .bp-qv-section-label{font-size:13px;font-weight:650;color:var(--vg-color-text-secondary);margin-bottom:4px;}
+
+/* ds-shell step 2: product lists inside the quick view use the same card look */
+.ds-sheet .ds-body .bp-qv-section{
+  margin-top:12px;padding:12px 16px 6px;border:0;border-radius:23px;
+  background:var(--vg-color-surface);box-shadow:var(--vg-shadow-group);
+}
+.ds-sheet .ds-body .bp-qv-item{padding:8px 0;border-bottom:1px solid var(--vg-color-divider);}
+.ds-sheet .ds-body .bp-qv-item:last-child{border-bottom:0;}
