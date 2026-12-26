@@ -1904,7 +1904,7 @@ html[data-theme="dark"] #main .rp-hero-unit,html[data-theme="dark"] #main .rp-ca
 #main.customer-detail-view #act-more{position:relative;z-index:1;width:100%;min-height:46px;border-radius:999px;background:var(--vg-color-surface);color:var(--vg-color-primary);font-weight:600;box-shadow:0 1px 3px rgba(11,31,58,.08);border:1px solid var(--vg-color-divider);}
 
 /* Shared hero colours: the sheet header and the customer identity card read the same tokens. */
-:root{--hero-gradient:linear-gradient(135deg,#3a3f47 0%,#1b1d22 55%,#101114 100%);--hero-shadow:0 8px 22px rgba(12,13,16,.34);--hero-debt:#ff6b5e;--hero-ok:#4ade80;}
+:root{--hero-gradient:linear-gradient(135deg,#4d535d 0%,#2e333b 55%,#20242b 100%);--hero-shadow:0 8px 22px rgba(12,13,16,.34);--hero-debt:#ff6b5e;--hero-ok:#4ade80;}
 
 /* Customer identity hero, readability: stronger dividers, legible legacy-debt line. */
 #main.customer-detail-view > .card.customer-identity-card .customer-balance-block,
