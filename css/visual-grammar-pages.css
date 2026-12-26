@@ -1285,7 +1285,7 @@ html[data-theme="dark"] .ds-handle{background:rgba(235,235,245,.36);}
 .ds-head{flex:none;display:grid;grid-template-columns:minmax(0,1fr);row-gap:0;align-items:start;padding:0 16px 12px;box-sizing:border-box;touch-action:none;}
 .ds-head-main{display:grid;grid-template-columns:minmax(0,1fr) max-content;column-gap:12px;align-items:center;grid-column:1;grid-row:2;box-sizing:border-box;padding:16px 18px 14px;border-radius:22px;background:linear-gradient(115deg,#125e62,#143047);color:#fff;box-shadow:0 6px 18px rgba(20,48,71,.22);}
 .ds-head-main>.ds-title{grid-column:1;grid-row:1;align-self:center;}
-.ds-head-tools{grid-column:1;grid-row:1;justify-self:end;display:flex;align-items:center;justify-content:flex-end;gap:4px;margin:-6px 0 0;}
+.ds-head-tools{grid-column:1;grid-row:1;justify-self:end;display:flex;align-items:center;justify-content:flex-end;gap:4px;margin:-14px 0 0;}
 .ds-title{margin:0;font-size:16px;font-weight:600;line-height:1.4;color:var(--vg-color-text);
   overflow-wrap:anywhere;word-break:break-word;outline:none;
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
@@ -1312,7 +1312,7 @@ html[data-theme="dark"] .ds-handle{background:rgba(235,235,245,.36);}
 
 .ds-size,.ds-close{min-width:44px;min-height:44px;border:0;background:transparent;cursor:pointer;
   font-family:inherit;color:var(--vg-color-primary);font-size:13px;font-weight:600;border-radius:12px;}
-.ds-close{display:grid;place-items:center;font-size:22px;line-height:1;color:var(--vg-color-text-muted);min-width:32px;min-height:32px;width:32px;height:32px;padding:0;border-radius:50%;background:var(--vg-color-surface);box-shadow:0 1px 3px rgba(11,31,58,.14);}
+.ds-close{display:grid;place-items:center;color:var(--vg-color-text-muted);min-width:40px;min-height:40px;width:40px;height:40px;padding:0;border-radius:50%;background:var(--vg-color-surface);box-shadow:0 1px 4px rgba(11,31,58,.16);}
 .ds-size:focus-visible,.ds-close:focus-visible,.ds-act:focus-visible,.ds-more:focus-visible{
   outline:2px solid var(--vg-color-primary);outline-offset:2px;}
 
@@ -1320,7 +1320,7 @@ html[data-theme="dark"] .ds-handle{background:rgba(235,235,245,.36);}
 
 /* بدنه: در compact کاملاً پنهان (visibility) و قفل؛ در expanded قابل اسکرول */
 .ds-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
-  padding:14px 16px calc(var(--ds-foot-h,104px) + 24px);box-sizing:border-box;opacity:1;visibility:visible;touch-action:pan-y;
+  padding:14px 16px calc(var(--ds-foot-h,104px) + 44px);box-sizing:border-box;opacity:1;visibility:visible;touch-action:pan-y;
   transition:opacity 200ms ease,visibility 200ms;}
 .ds-sheet[data-detent="compact"] .ds-body{opacity:0;visibility:hidden;overflow:hidden;touch-action:none;}
 .ds-more{display:block;width:100%;min-height:46px;margin-top:14px;border:0;border-radius:999px;background:var(--vg-color-primary-soft);cursor:pointer;
@@ -1444,7 +1444,7 @@ html[data-theme="dark"]{
 /* Row 1 — primary transactional actions (ثبت فاکتور / ثبت پرداخت / ثبت ویزیت).
    Filled blue = the single recommended/primary action (JS already decides which one via the
    class-less .btn); the rest are neutral grey. Hierarchy follows the existing recommendation logic. */
-#main.customer-detail-view .cust-actions-primary{margin-bottom:8px;}
+#main.customer-detail-view .cust-actions-primary{margin-bottom:8px;background:transparent;border:0;box-shadow:none;padding:0;}
 #main.customer-detail-view .cust-actions-primary .btn{
   flex:1 1 0;
   min-width:0;
@@ -1860,12 +1860,12 @@ html[data-theme="dark"] #main .rp-hero-unit,html[data-theme="dark"] #main .rp-ca
 .ds-head-main .ds-meta{color:rgba(255,255,255,.8);margin-top:4px;}
 .ds-head-main .ds-meta .ds-owner,.ds-head-main .ds-meta .ds-phone{color:rgba(255,255,255,.92);}
 .ds-head-main .ds-balance{color:#fff;font-size:26px;}
-.ds-head-main .ds-balance.is-debt{color:#ff7a6e;}
+.ds-head-main .ds-balance.is-debt{color:var(--hero-debt);}
 .ds-head-main .ds-balance small,.ds-head-main .ds-balance-label{color:rgba(255,255,255,.8);}
 .ds-head-main .ds-chip{background:rgba(255,255,255,.16);color:#fff;}
-.ds-head-main .ds-chip.is-danger{background:rgba(255,255,255,.2);color:#ff7a6e;}
+.ds-head-main .ds-chip.is-danger{background:rgba(255,255,255,.2);color:var(--hero-debt);}
 .ds-head-main .ds-chip.is-warning{background:rgba(255,255,255,.2);color:#ffe3a3;}
-.ds-head-main .ds-chip.is-success{background:rgba(255,255,255,.2);color:#4ade80;}
+.ds-head-main .ds-chip.is-success{background:rgba(255,255,255,.2);color:var(--hero-ok);}
 .ds-head-main .ds-last{color:rgba(255,255,255,.78);}
 .ds-head-main .ds-call{background:#fff;color:var(--vg-color-primary);width:44px;height:44px;}
 
@@ -1889,16 +1889,19 @@ html[data-theme="dark"] #main .rp-hero-unit,html[data-theme="dark"] #main .rp-ca
 #main.customer-detail-view > .card.customer-identity-card .customer-identity-meta,
 #main.customer-detail-view > .card.customer-identity-card .cd-meta-k,
 #main.customer-detail-view > .card.customer-identity-card .cd-meta-v{color:#fff;}
-#main.customer-detail-view > .card.customer-identity-card .customer-balance-value.accent-rust{color:#ff7a6e;}
-#main.customer-detail-view > .card.customer-identity-card .customer-balance-value.accent-olive{color:#4ade80;}
+#main.customer-detail-view > .card.customer-identity-card .customer-balance-value.accent-rust{color:var(--hero-debt);}
+#main.customer-detail-view > .card.customer-identity-card .customer-balance-value.accent-olive{color:var(--hero-ok);}
 #main.customer-detail-view > .card.customer-identity-card .bp-customer-health,
 #main.customer-detail-view > .card.customer-identity-card .customer-identity-meta{border-top-color:rgba(255,255,255,.18);}
-#main.customer-detail-view > .card.customer-identity-card .bp-customer-health-value.radar-rel-red{color:#ff7a6e;}
+#main.customer-detail-view > .card.customer-identity-card .bp-customer-health-value.radar-rel-red{color:var(--hero-debt);}
 #main.customer-detail-view > .card.customer-identity-card .bp-customer-health-value.radar-rel-yellow{color:#ffe3a3;}
-#main.customer-detail-view > .card.customer-identity-card .bp-customer-health-value.radar-rel-green{color:#4ade80;}
+#main.customer-detail-view > .card.customer-identity-card .bp-customer-health-value.radar-rel-green{color:var(--hero-ok);}
 
 /* Customer detail: «سایر عملیات» opens a sheet with these actions. */
 .cust-more-list{display:grid;gap:8px;padding:4px 0 8px;}
 
 /* Customer detail: «سایر عملیات» trigger. Own row with space around it; readable surface. */
 #main.customer-detail-view #act-more{position:relative;z-index:1;width:100%;min-height:46px;border-radius:999px;background:var(--vg-color-surface);color:var(--vg-color-primary);font-weight:600;box-shadow:0 1px 3px rgba(11,31,58,.08);border:1px solid var(--vg-color-divider);}
+
+/* Shared hero colours: the sheet header and the customer identity card read the same tokens. */
+:root{--hero-debt:#ff6b5e;--hero-ok:#4ade80;}
