@@ -318,7 +318,7 @@
             '<div class="ds-head-main"></div>' +
             '<div class="ds-head-tools">' +
               '<button type="button" class="ds-size ds-sr" aria-expanded="false" aria-label="بزرگ‌تر یا کوچک‌تر کردن پنجره">بزرگ‌تر</button>' +
-              '<button type="button" class="ds-close" aria-label="بستن">×</button>' +
+              '<button type="button" class="ds-close" aria-label="بستن">' +'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' +'</button>' +
             '</div>' +
           '</div>' +
           '<div class="ds-body"></div>' +
