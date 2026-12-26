@@ -1885,3 +1885,11 @@ html[data-theme="dark"] #main .rp-hero-unit,html[data-theme="dark"] #main .rp-ca
 /* نقش‌های عددی: واحد (ت / تومان / ٪) وزن ۵۰۰؛ ایزولهٔ BiDi برای عدد در متن RTL */
 .num-unit{font-weight:var(--vg-num-weight-unit);}
 .bp-target-strip-current,.bp-target-strip-target,.bp-dashboard-snapshot-item strong,.dash-health-value,#main .dashboard-shell .bp-target-meta-pct{unicode-bidi:isolate;}
+
+/* ds-shell step 1: quick-view sections use the Sales tab card look (sd-card) */
+.ds-sheet .ds-body .bp-qv-group,
+.ds-sheet .ds-body .bp-qv-story{
+  margin-top:12px;padding:12px 16px 14px;border:0;border-radius:23px;
+  background:var(--vg-color-surface);box-shadow:var(--vg-shadow-group);
+}
+.ds-sheet .ds-body .bp-qv-section-label{font-size:13px;font-weight:650;color:var(--vg-color-text-secondary);margin-bottom:4px;}
