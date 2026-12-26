@@ -117,9 +117,6 @@ a.tx-row:active{background:rgba(31,41,55,.04);border-radius:10px;}
 .tx-details summary{cursor:pointer;font-weight:500;color:var(--vg-color-text);padding:8px 0;}
 .tx-row-amount{text-align:left;}
 .cust-actions-primary,
-.cust-actions-secondary{gap:8px;margin-bottom:8px;}
-.cust-actions-secondary .btn{min-height:44px;background:rgba(31,41,55,.04);color:var(--vg-color-text-secondary);border-color:rgba(31,41,55,.06);box-shadow:none;}
-.cust-actions-secondary .btn:active{transform:translateY(1px);background:var(--vg-color-neutral-soft);}
 .cust-summary{background:var(--vg-color-surface);border:1px solid rgba(31,41,55,.08);border-inline-start:3px solid transparent;padding:12px 14px;margin-bottom:14px;box-shadow:0 3px 10px rgba(26,38,52,.04);}
 .cust-summary-story{font-size:15px;line-height:1.75;color:var(--vg-color-text);font-variant-numeric:tabular-nums;}
 .customer-behavior-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;cursor:pointer;font-weight:600;color:var(--vg-color-primary);list-style:none;}

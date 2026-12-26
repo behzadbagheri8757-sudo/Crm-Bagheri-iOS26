@@ -172,7 +172,6 @@ html[data-theme="dark"] .tech-label{color:var(--vg-color-text);}
 html[data-theme="dark"] .tech-chevron{color:var(--vg-color-text-muted);}
 html[data-theme="dark"] .dash-health-value.debt{color:var(--vg-color-danger);}
 html[data-theme="dark"] .dash-health-link:active,
-html[data-theme="dark"] .cust-actions-secondary .btn:active{background:var(--vg-color-surface-soft);}
 html[data-theme="dark"] .product-profit-pct{color:var(--vg-color-text);background:var(--vg-color-primary-soft);}
 html[data-theme="dark"] .inv-summary-quiet .value{color:var(--vg-color-text-secondary);}
 html[data-theme="dark"] .field-score-value{color:var(--vg-color-text);}
