@@ -482,7 +482,7 @@ details[open]>summary .rp-sum-chev{transform:rotate(90deg);}
 #main .dashboard-shell .bp-dashboard-alert{border:1px solid var(--vg-color-border);border-radius:var(--vg-radius-raised);}
 #main .dashboard-shell .bp-dashboard-alert{padding-inline:16px;}
 #main.customer-detail-view h3.sub-title{margin:22px 0 10px;}
-#main.customer-detail-view .customer-identity-card{border-radius:22px;background:linear-gradient(115deg,#125e62,#143047);color:#fff;box-shadow:0 6px 18px rgba(20,48,71,.22);margin-bottom:var(--vg-space-group);}
+#main.customer-detail-view .customer-identity-card{border-radius:var(--vg-radius-raised);box-shadow:none;margin-bottom:var(--vg-space-group);}
 .cd-meta-row{display:flex;align-items:baseline;gap:10px;padding:2px 0;}
 .cd-meta-k{flex:0 0 78px;font-size:12px;color:var(--vg-color-text-muted);}
 .cd-meta-v{min-width:0;flex:1 1 auto;color:var(--vg-color-text);overflow-wrap:anywhere;}
@@ -1893,20 +1893,3 @@ html[data-theme="dark"] #main .rp-hero-unit,html[data-theme="dark"] #main .rp-ca
 .ds-sheet .ds-body .bp-qv-item{background:transparent;margin-top:0;padding:8px 0;border-bottom:1px solid var(--vg-color-divider);}
 .ds-sheet .ds-body .bp-qv-item:last-child{border-bottom:0;}
 .ds-body .bp-qv-action-hint{border-radius:14px;}
-
-/* detail hero: identity card is the same dark gradient card as the quick view header.
-   Text inside it is light; balance and health colours are lifted for contrast on the dark surface. */
-#main.customer-detail-view .customer-identity-card .label,
-#main.customer-detail-view .customer-identity-card .customer-balance-block .label,
-#main.customer-detail-view .customer-identity-card .bp-customer-health-label{color:rgba(255,255,255,.78);}
-#main.customer-detail-view .customer-identity-card .customer-balance-value,
-#main.customer-detail-view .customer-identity-card .customer-identity-meta,
-#main.customer-detail-view .customer-identity-card .cd-meta-k,
-#main.customer-detail-view .customer-identity-card .cd-meta-v{color:#fff;}
-#main.customer-detail-view .customer-identity-card .customer-balance-value.accent-rust{color:#ffd3c9;}
-#main.customer-detail-view .customer-identity-card .customer-balance-value.accent-olive{color:#c6f5dc;}
-#main.customer-detail-view .customer-identity-card .bp-customer-health{border-top-color:rgba(255,255,255,.18);}
-#main.customer-detail-view .customer-identity-card .customer-identity-meta{border-top-color:rgba(255,255,255,.18);}
-#main.customer-detail-view .customer-identity-card .bp-customer-health-value.radar-rel-red{color:#ffd3c9;}
-#main.customer-detail-view .customer-identity-card .bp-customer-health-value.radar-rel-yellow{color:#ffe3a3;}
-#main.customer-detail-view .customer-identity-card .bp-customer-health-value.radar-rel-green{color:#c6f5dc;}
