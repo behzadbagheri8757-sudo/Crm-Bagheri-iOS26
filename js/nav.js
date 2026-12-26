@@ -43,7 +43,7 @@ const BOTTOM_NAV_ITEMS = [
 
 /** Secondary destinations opened from «بیشتر». iconKey references js/icons.js. */
 const MORE_NAV_ITEMS = [
-  { id: 'watches',   href: '#/watches',   label: 'هشدارهای زودهنگام', spaPath: '/watches', iconKey: 'checklist' },
+  { id: 'watches',   href: '#/watches',   label: 'فروش و پیگیری', spaPath: '/watches', iconKey: 'checklist' },
   { id: 'inventory', href: '#/inventory', label: 'انبار', spaPath: '/inventory', iconKey: 'warehouse' },
   { id: 'products',  href: '#/products',  label: 'اجناس', spaPath: '/products', iconKey: 'cube' },
   { id: 'suppliers', href: '#/suppliers', label: 'تأمین‌کنندگان', spaPath: '/suppliers', iconKey: 'truck' },
@@ -1521,7 +1521,7 @@ async function bootSpaShell() {
       '/settings': 'تنظیمات و پشتیبان',
       '/more': 'بیشتر',
       '/locations': 'مناطق و مسیرها',
-      '/watches': 'واچ‌ها',
+      '/watches': 'فروش و پیگیری',
       '/watch': 'جزئیات واچ'
     };
 
