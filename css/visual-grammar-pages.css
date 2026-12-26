@@ -1312,7 +1312,7 @@ html[data-theme="dark"] .ds-handle{background:rgba(235,235,245,.36);}
 
 .ds-size,.ds-close{min-width:44px;min-height:44px;border:0;background:transparent;cursor:pointer;
   font-family:inherit;color:var(--vg-color-primary);font-size:13px;font-weight:600;border-radius:12px;}
-.ds-close{font-size:24px;line-height:1;color:var(--vg-color-text-muted);min-width:32px;min-height:32px;padding:0;}
+.ds-close{display:grid;place-items:center;font-size:22px;line-height:1;color:var(--vg-color-text-muted);min-width:32px;min-height:32px;width:32px;height:32px;padding:0;border-radius:50%;background:var(--vg-color-surface);box-shadow:0 1px 3px rgba(11,31,58,.14);}
 .ds-size:focus-visible,.ds-close:focus-visible,.ds-act:focus-visible,.ds-more:focus-visible{
   outline:2px solid var(--vg-color-primary);outline-offset:2px;}
 
@@ -1320,7 +1320,7 @@ html[data-theme="dark"] .ds-handle{background:rgba(235,235,245,.36);}
 
 /* بدنه: در compact کاملاً پنهان (visibility) و قفل؛ در expanded قابل اسکرول */
 .ds-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
-  padding:14px 16px calc(var(--ds-foot-h,0px) + 14px);box-sizing:border-box;opacity:1;visibility:visible;touch-action:pan-y;
+  padding:14px 16px calc(var(--ds-foot-h,104px) + 24px);box-sizing:border-box;opacity:1;visibility:visible;touch-action:pan-y;
   transition:opacity 200ms ease,visibility 200ms;}
 .ds-sheet[data-detent="compact"] .ds-body{opacity:0;visibility:hidden;overflow:hidden;touch-action:none;}
 .ds-more{display:block;width:100%;min-height:46px;margin-top:14px;border:0;border-radius:999px;background:var(--vg-color-primary-soft);cursor:pointer;
@@ -1329,9 +1329,6 @@ html[data-theme="dark"] .ds-handle{background:rgba(235,235,245,.36);}
 .ds-actions{position:absolute;left:var(--ds-side);right:var(--ds-side);bottom:var(--ds-gap-b);z-index:2;touch-action:none;transform:translate3d(0,100%,0);opacity:0;visibility:hidden;pointer-events:none;transition:transform 320ms cubic-bezier(.32,.72,0,1),opacity 200ms ease,visibility 0s linear 320ms;display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;
   padding:10px 16px calc(10px + var(--ds-p) * env(safe-area-inset-bottom,0px));box-sizing:border-box;
   background:none;}
-.ds-actions::before{content:"";position:absolute;inset-inline:0;top:-18px;height:18px;pointer-events:none;
-  background:linear-gradient(to top,var(--vg-glass-tint),transparent);opacity:var(--ds-p);} /* بند الف-۵-۲: وقتی ناحیه actions خالی است، گرادیان بی‌مصرف رندر نشود. */
-.ds-actions:empty::before{display:none;}
 .ds-act{min-height:44px;padding-inline:6px;font-size:13px;white-space:normal;}
 .ds-act.secondary{background:var(--vg-color-surface);color:var(--vg-color-text);
   border:1px solid var(--vg-color-divider);}
@@ -1863,12 +1860,12 @@ html[data-theme="dark"] #main .rp-hero-unit,html[data-theme="dark"] #main .rp-ca
 .ds-head-main .ds-meta{color:rgba(255,255,255,.8);margin-top:4px;}
 .ds-head-main .ds-meta .ds-owner,.ds-head-main .ds-meta .ds-phone{color:rgba(255,255,255,.92);}
 .ds-head-main .ds-balance{color:#fff;font-size:26px;}
-.ds-head-main .ds-balance.is-debt{color:#ffd3c9;}
+.ds-head-main .ds-balance.is-debt{color:#ff7a6e;}
 .ds-head-main .ds-balance small,.ds-head-main .ds-balance-label{color:rgba(255,255,255,.8);}
 .ds-head-main .ds-chip{background:rgba(255,255,255,.16);color:#fff;}
-.ds-head-main .ds-chip.is-danger{background:rgba(255,255,255,.2);color:#ffd3c9;}
+.ds-head-main .ds-chip.is-danger{background:rgba(255,255,255,.2);color:#ff7a6e;}
 .ds-head-main .ds-chip.is-warning{background:rgba(255,255,255,.2);color:#ffe3a3;}
-.ds-head-main .ds-chip.is-success{background:rgba(255,255,255,.2);color:#c6f5dc;}
+.ds-head-main .ds-chip.is-success{background:rgba(255,255,255,.2);color:#4ade80;}
 .ds-head-main .ds-last{color:rgba(255,255,255,.78);}
 .ds-head-main .ds-call{background:#fff;color:var(--vg-color-primary);width:44px;height:44px;}
 
@@ -1892,13 +1889,16 @@ html[data-theme="dark"] #main .rp-hero-unit,html[data-theme="dark"] #main .rp-ca
 #main.customer-detail-view > .card.customer-identity-card .customer-identity-meta,
 #main.customer-detail-view > .card.customer-identity-card .cd-meta-k,
 #main.customer-detail-view > .card.customer-identity-card .cd-meta-v{color:#fff;}
-#main.customer-detail-view > .card.customer-identity-card .customer-balance-value.accent-rust{color:#ffd3c9;}
-#main.customer-detail-view > .card.customer-identity-card .customer-balance-value.accent-olive{color:#c6f5dc;}
+#main.customer-detail-view > .card.customer-identity-card .customer-balance-value.accent-rust{color:#ff7a6e;}
+#main.customer-detail-view > .card.customer-identity-card .customer-balance-value.accent-olive{color:#4ade80;}
 #main.customer-detail-view > .card.customer-identity-card .bp-customer-health,
 #main.customer-detail-view > .card.customer-identity-card .customer-identity-meta{border-top-color:rgba(255,255,255,.18);}
-#main.customer-detail-view > .card.customer-identity-card .bp-customer-health-value.radar-rel-red{color:#ffd3c9;}
+#main.customer-detail-view > .card.customer-identity-card .bp-customer-health-value.radar-rel-red{color:#ff7a6e;}
 #main.customer-detail-view > .card.customer-identity-card .bp-customer-health-value.radar-rel-yellow{color:#ffe3a3;}
-#main.customer-detail-view > .card.customer-identity-card .bp-customer-health-value.radar-rel-green{color:#c6f5dc;}
+#main.customer-detail-view > .card.customer-identity-card .bp-customer-health-value.radar-rel-green{color:#4ade80;}
 
 /* Customer detail: «سایر عملیات» opens a sheet with these actions. */
 .cust-more-list{display:grid;gap:8px;padding:4px 0 8px;}
+
+/* Customer detail: «سایر عملیات» trigger. Own row with space around it; readable surface. */
+#main.customer-detail-view #act-more{position:relative;z-index:1;width:100%;min-height:46px;border-radius:999px;background:var(--vg-color-surface);color:var(--vg-color-primary);font-weight:600;box-shadow:0 1px 3px rgba(11,31,58,.08);border:1px solid var(--vg-color-divider);}
