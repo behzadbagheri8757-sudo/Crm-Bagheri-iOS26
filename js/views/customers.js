@@ -217,12 +217,7 @@
 
     // Presentation only: result count under the filters (reads the already-computed rows).
     const countEl = document.getElementById('customer-count');
-    if (countEl) {
-      const debtorCount = rows.filter(function (x) { return x.t.balance > 0; }).length;
-      countEl.innerHTML = rows.length
-        ? '<span class="lp-count">' + enToFaDigits(String(rows.length)) + (oneOffMode ? ' مشتری بالقوه' : ' مشتری · ' + enToFaDigits(String(debtorCount)) + ' بدهکار') + '</span>'
-        : '';
-    }
+    if (countEl) countEl.innerHTML = rows.length ? '<span class="lp-count">' + enToFaDigits(String(rows.length)) + (oneOffMode ? ' مشتری بالقوه' : ' مشتری') + '</span>' : '';
 
     var migrationHtml = oneOffMode && global.NamedOneOffMigrationUI
       ? global.NamedOneOffMigrationUI.renderForSearch(custQuery)
@@ -347,14 +342,14 @@
 
   function drawCustomersPage(root) {
     const chip = function (id, label) {
-      return '<button type="button" aria-pressed="' + (custFilter === id ? 'true' : 'false') + '" data-filter="' + id + '">' + label + '</button>';
+      return '<button type="button" class="chip ' + (custFilter === id ? 'active' : '') + '" data-filter="' + id + '">' + label + '</button>';
     };
     root.innerHTML =
-      '<div class="sd-lead"><strong>مشتریان</strong><div id="customer-count"></div></div>' +
       '<div class="lp-search-row"><div class="field lp-search"><input id="customer-search" placeholder="' + (custFilter === 'oneoff' ? 'جستجوی نام مشتری بالقوه…' : 'جستجوی نام، آدرس، تلفن، منطقه و…') + '" value="' + esc(custQuery) + '" autocomplete="off"></div>' +
       '<button type="button" class="lp-filter-btn" id="customer-filter" aria-label="فیلتر منطقه"></button></div>' +
-      '<div class="sd-tabs" id="customer-chips" role="group" aria-label="فیلتر مشتریان">' + chip('all','همه') + chip('debt','بدهکار') + chip('settled','تسویه') + chip('credit','بستانکار') + chip('oneoff','مشتری بالقوه') + '</div>' +
+      '<div class="chip-row segmented-control" id="customer-chips">' + chip('all','همه') + chip('debt','بدهکار') + chip('settled','تسویه') + chip('credit','بستانکار') + chip('oneoff','مشتری بالقوه') + '</div>' +
       '<div class="lp-summary-row">' +
+      '<div id="customer-count" class="lp-summary"></div>' +
       '<div class="lp-sort"' + (custFilter === 'oneoff' ? ' style="display:none"' : '') + '><label for="customer-sort">مرتب‌سازی</label>' +
       '<select id="customer-sort">' +
       '<option value="priority" ' + (custSortBy === 'priority' ? 'selected' : '') + '>اولویت</option>' +
@@ -373,7 +368,7 @@
     document.querySelectorAll('#customer-chips [data-filter]').forEach(function (btn) {
       const fn = function () {
         custFilter = btn.getAttribute('data-filter');
-        document.querySelectorAll('#customer-chips [data-filter]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-filter') === custFilter ? 'true' : 'false'); });
+        document.querySelectorAll('#customer-chips [data-filter]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-filter') === custFilter); });
         const search = document.getElementById('customer-search');
         if (search) search.placeholder = custFilter === 'oneoff' ? 'جستجوی نام مشتری بالقوه…' : 'جستجوی نام، آدرس، تلفن، منطقه و…';
         const filter = document.getElementById('customer-filter');
