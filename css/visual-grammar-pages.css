@@ -1912,3 +1912,11 @@ html[data-theme="dark"] #main .rp-hero-unit,html[data-theme="dark"] #main .rp-ca
 #main.customer-detail-view > .card.customer-identity-card .bp-customer-health{border-top-color:rgba(255,255,255,.34);}
 #main.customer-detail-view > .card.customer-identity-card .cd-meta-row+.cd-meta-row{border-top-color:rgba(255,255,255,.26);}
 #main.customer-detail-view > .card.customer-identity-card .bp-customer-legacy-debt{color:rgba(255,255,255,.9);}
+
+/* Sheet hero: phone button sits in the top row, level with the customer name, so the chip line below stays clear. */
+.ds-head-main .ds-call{grid-row:1 / span 2;align-self:start;margin-top:2px;}
+/* Customer identity hero: dividers 1px and clearly visible on the dark card. */
+#main.customer-detail-view > .card.customer-identity-card .cd-meta-row+.cd-meta-row,
+#main.customer-detail-view > .card.customer-identity-card .customer-balance-block,
+#main.customer-detail-view > .card.customer-identity-card .customer-identity-meta,
+#main.customer-detail-view > .card.customer-identity-card .bp-customer-health{border-top-width:1px;border-top-style:solid;border-top-color:rgba(255,255,255,.4);}
