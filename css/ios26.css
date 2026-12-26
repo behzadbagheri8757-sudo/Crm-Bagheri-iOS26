@@ -329,3 +329,236 @@
 .bi-bar em{display:block;height:100%;background:var(--a);border-radius:8px}
 .bi-note{padding:0 8px}
 }
+
+.sd-board,.sd-card,.sd-lead{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;font-size:15px;line-height:1.75;overflow-wrap:anywhere}
+.sd-modes,.sd-tabs,.sd-card footer,.sd-card header{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sd-modes{background:var(--vg-color-surface-soft);margin:12px 0;padding:4px;border-radius:18px}
+.sd-modes button,.sd-board button,.sd-card a,.sd-board summary,.sd-old summary{font:inherit;min-height:44px;background:transparent;border:none;color:var(--vg-color-primary);border-radius:14px;cursor:pointer;padding:7px 10px;text-decoration:none}
+.sd-modes button,.sd-tabs button{font-size:14px;flex:1;padding:5px;color:var(--vg-color-text)}
+.sd-modes [aria-pressed=true]{background:var(--vg-color-surface);box-shadow:0 1px 5px #0001;font-weight:650}
+.sd-tabs{gap:5px;flex-wrap:nowrap;overflow-x:auto;padding-block:2px}
+.sd-tabs button{flex:auto;white-space:nowrap;background:var(--vg-color-surface);padding:6px 12px}
+.sd-tabs [aria-pressed=true],.sd-card footer>:first-child{color:white;background:#075eb9}
+.sd-lead{gap:1px;color:white!important;background:linear-gradient(115deg,#125e62,#143047);border-radius:22px;padding:17px 19px;text-decoration:none}
+.sd-lead strong{font-size:20px}
+.sd-card{border-radius:23px;background:var(--vg-color-surface);padding:12px 16px 16px;box-shadow:var(--vg-shadow-group);gap:6px}
+.sd-card header{justify-content:space-between;border-bottom:1px solid var(--vg-color-divider);padding-bottom:4px}
+.sd-card header a{padding-inline:0;font-size:17px;font-weight:650}
+.sd-card small,.sd-card p{color:var(--vg-color-text-secondary);margin:0;font-size:14px}
+.sd-card strong{font-size:16px;margin-top:5px}
+.sd-card footer{margin-top:5px}
+.sd-card footer>*{flex:auto;text-align:center;background:var(--vg-color-primary-soft);font-weight:600}
+.sd-prod{font-weight:600;color:var(--vg-color-primary)}
+.sd-script,.sd-job{padding:10px 12px;border-radius:13px;background:var(--vg-color-surface-soft)}
+.sd-job button{font-weight:650}
+.sd-care{font-weight:650}
+.sd-board details{font-size:14px;line-height:2}
+.sd-tabs button{padding-inline:7px;font-size:13px}
+.sd-tabs{scrollbar-width:thin}
+
+/* RC5 • Cross-page visual migration. Shared presentation for legacy feature views. */
+@media screen {
+  /* Consistent page rhythm and section hierarchy */
+  html #main {
+    color:var(--vg-color-text);
+    -webkit-tap-highlight-color:transparent;
+  }
+  html #main > :not(.dashboard-shell):not(.rp-page) {
+    --page-card-radius:24px;
+  }
+  #main :is(.sub-title,.section-title,.page-section-title) {
+    color:var(--vg-color-text);
+    font-size:1.0625rem;
+    font-weight:700;
+    line-height:1.65;
+    margin:22px 4px 10px;
+    letter-spacing:normal;
+  }
+  #main :is(.tx-hint,.customer-list-trend-hint,.hint,.muted-note) {
+    color:var(--vg-color-text-secondary);
+    font-size:.8125rem;
+    line-height:1.8;
+  }
+  #main .empty {
+    color:var(--vg-color-text-secondary);
+    background:var(--vg-color-surface);
+    border:1px solid var(--vg-color-divider);
+    border-radius:20px;
+    padding:22px 16px;
+    line-height:1.9;
+    text-align:center;
+  }
+
+  /* Search and filter controls: one shared pill language */
+  #main .lp-search-row { gap:10px; align-items:center; margin:0 0 12px; }
+  #main .lp-search { min-width:0; }
+  #main .lp-search input,
+  #main .lp-search input[type=search],
+  #main .field input:not([type=checkbox],[type=radio],[type=range]) {
+    min-height:50px;
+    border:1px solid transparent;
+    border-radius:999px;
+    background:var(--vg-color-surface);
+    color:var(--vg-color-text);
+    padding-inline:18px;
+    box-shadow:inset 0 0 0 1px #ffffff70;
+    font:inherit;
+    font-size:1rem;
+  }
+  html[data-theme=dark] #main .lp-search input,
+  html[data-theme=dark] #main .field input:not([type=checkbox],[type=radio],[type=range]) {
+    box-shadow:inset 0 0 0 1px #ffffff12;
+  }
+  #main .lp-search input::placeholder { color:var(--vg-color-text-muted); opacity:.72; }
+  #main .lp-filter-btn {
+    flex:0 0 48px; width:48px; height:48px; min-height:48px;
+    display:grid; place-items:center; position:relative;
+    color:var(--vg-color-text); background:var(--vg-color-surface);
+    border:1px solid var(--vg-color-divider); border-radius:50%;
+    box-shadow:var(--vg-shadow-group);
+  }
+  #main .lp-filter-btn svg { width:21px; height:21px; }
+  #main .lp-filter-btn.active { color:var(--vg-color-primary); background:var(--vg-color-primary-soft); }
+  #main .lp-badge { background:var(--vg-color-primary); color:#fff; }
+
+  /* Segmented filters match the redesigned sales / reports controls */
+  #main .chip-row.segmented-control {
+    display:flex; align-items:center; gap:4px;
+    min-height:54px; padding:4px; margin:10px 0 14px;
+    background:var(--vg-color-surface-soft); border:0; border-radius:999px;
+    overflow-x:auto; overscroll-behavior-inline:contain; scrollbar-width:none;
+  }
+  #main .chip-row.segmented-control::-webkit-scrollbar { display:none; }
+  #main .chip-row.segmented-control > .chip {
+    flex:1 0 auto; min-width:max-content; min-height:44px;
+    display:inline-flex; align-items:center; justify-content:center;
+    padding:8px 15px; border:0; border-radius:999px;
+    background:transparent; color:var(--vg-color-text-secondary);
+    font:inherit; font-size:.875rem; font-weight:550; line-height:1.5;
+    white-space:nowrap; box-shadow:none;
+  }
+  #main .chip-row.segmented-control > .chip.active {
+    color:var(--vg-color-text); background:var(--vg-color-surface);
+    font-weight:700; box-shadow:0 2px 8px #172b4418, inset 0 0 0 1px #ffffff90;
+  }
+  html[data-theme=dark] #main .chip-row.segmented-control > .chip.active {
+    color:var(--vg-color-primary); box-shadow:0 2px 8px #0004, inset 0 0 0 1px #ffffff12;
+  }
+
+  /* Result count and sort row */
+  #main .lp-summary-row {
+    display:flex; align-items:center; justify-content:space-between;
+    flex-wrap:wrap; gap:8px; margin:10px 2px 12px;
+  }
+  #main .lp-summary { color:var(--vg-color-text-secondary); font-size:.875rem; font-weight:600; }
+  #main .lp-count { color:var(--vg-color-text-secondary); font-size:.875rem; font-weight:650; }
+  #main .lp-sort { display:flex; align-items:center; gap:8px; color:var(--vg-color-text-secondary); }
+  #main .lp-sort label { font-size:.8125rem; white-space:nowrap; }
+  #main .lp-sort select {
+    max-width:52vw; min-height:44px; height:44px; padding:0 12px;
+    border:1px solid var(--vg-color-divider); border-radius:15px;
+    background:var(--vg-color-surface); color:var(--vg-color-text);
+    font:inherit; font-size:.875rem;
+  }
+
+  /* Unified surfaces for customer, supplier, product, visit, payment and ledger lists */
+  #main :is(.tx-list,.inventory-list,.inventory-log-list,#customer-list,#supplier-list,#visit-list,#payment-list,#check-list,#invoice-list) {
+    background:var(--vg-color-surface);
+    border:1px solid color-mix(in srgb,var(--vg-color-divider) 72%,transparent);
+    border-radius:24px;
+    padding:4px 16px;
+    overflow:hidden;
+    box-shadow:var(--vg-shadow-group);
+  }
+  #main :is(.tx-list,.inventory-list,.inventory-log-list) > :is(.ledger-row,.tx-row),
+  #main .customer-list-row,
+  #main .ledger-row.tx-row {
+    min-height:68px;
+    padding:14px 2px;
+    border:0;
+    border-bottom:1px solid var(--vg-color-divider);
+    border-radius:0;
+    background:transparent;
+    color:var(--vg-color-text);
+    box-shadow:none;
+    gap:10px;
+  }
+  #main :is(.tx-list,.inventory-list,.inventory-log-list) > :last-child,
+  #main .customer-list-row:last-child,
+  #main .ledger-row.tx-row:last-child { border-bottom:0; }
+  #main :is(.tx-row-title,.ledger-row .name,.customer-row-name,.customer-row-name.tx-row-title) {
+    color:var(--vg-color-text); font-size:1rem; font-weight:650; line-height:1.65;
+    overflow-wrap:anywhere; white-space:normal;
+  }
+  #main :is(.tx-row-meta,.ledger-row .sub,.customer-row-meta,.customer-row-balance-label) {
+    color:var(--vg-color-text-secondary); font-size:.8125rem; line-height:1.75;
+  }
+  #main :is(.tx-row-total,.tx-row-amount,.customer-row-balance-value,.product-row-value,.product-row-qty-value) {
+    color:var(--vg-color-text); font-weight:700; font-variant-numeric:tabular-nums;
+  }
+  #main .customer-list-row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  #main .customer-row-main { min-width:0; flex:1 1 auto; }
+  #main .customer-row-balance { flex:0 0 auto; text-align:end; }
+  #main .customer-row-spark { opacity:.9; }
+  #main .customer-potential-section { margin-top:14px; padding:12px; border-radius:20px; background:var(--vg-color-surface-soft); }
+  #main .customer-potential-head { color:var(--vg-color-text-secondary); font-size:.875rem; font-weight:700; padding:4px 4px 10px; }
+
+  /* Inventory summaries and generic metric cards */
+  #main:not(:has(.dashboard-shell,.rp-page)) .cards {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;
+  }
+  #main:not(:has(.dashboard-shell,.rp-page)) .cards > .card,
+  #main:not(:has(.dashboard-shell,.rp-page)) .card:not(.sd-card):not(.rp-card):not(.inv-items-card) {
+    min-width:0; padding:15px 16px;
+    background:var(--vg-color-surface); color:var(--vg-color-text);
+    border:1px solid color-mix(in srgb,var(--vg-color-divider) 65%,transparent);
+    border-radius:21px; box-shadow:var(--vg-shadow-group);
+  }
+  #main:not(:has(.dashboard-shell,.rp-page)) .cards > .card .label,
+  #main:not(:has(.dashboard-shell,.rp-page)) .card .label { color:var(--vg-color-text-secondary); font-size:.8125rem; line-height:1.65; }
+  #main:not(:has(.dashboard-shell,.rp-page)) .cards > .card .value,
+  #main:not(:has(.dashboard-shell,.rp-page)) .card .value { color:var(--vg-color-text); font-size:1.125rem; font-weight:700; line-height:1.6; overflow-wrap:anywhere; }
+  #main:not(:has(.dashboard-shell,.rp-page)) .cards > .card.wide { grid-column:1/-1; }
+  #main .sub-title + .tx-list { margin-top:8px; }
+
+  /* More page: align grouped navigation with the new surface system */
+  #main .more-page { display:grid; gap:14px; }
+  #main .more-page :is(.more-group,.more-section,.settings-section) {
+    background:var(--vg-color-surface); border:1px solid var(--vg-color-divider);
+    border-radius:22px; overflow:hidden; box-shadow:var(--vg-shadow-group);
+  }
+  #main .more-page .more-sheet-item {
+    min-height:60px; padding:12px 16px; border-bottom:1px solid var(--vg-color-divider);
+    color:var(--vg-color-text); background:transparent;
+  }
+  #main .more-page .more-sheet-item:last-child { border-bottom:0; }
+
+  /* Consistent sheets, form controls and action hierarchy */
+  #modalRoot .sheet,
+  #modalRoot .form-sheet {
+    background:var(--vg-color-surface); color:var(--vg-color-text);
+    border:1px solid var(--vg-color-divider);
+    box-shadow:0 18px 60px #10243b24;
+  }
+  #modalRoot .sheet :is(input:not([type=checkbox],[type=radio],[type=range]),textarea,select),
+  #modalRoot .form-sheet :is(input:not([type=checkbox],[type=radio],[type=range]),textarea,select) {
+    color:var(--vg-color-text); background:var(--vg-color-surface-soft);
+    border:1px solid var(--vg-color-divider); border-radius:14px;
+    min-height:46px; font:inherit; font-size:16px;
+  }
+  #modalRoot .sheet :is(label,.field-label), #modalRoot .form-sheet :is(label,.field-label) {
+    color:var(--vg-color-text-secondary); font-weight:600;
+  }
+  #modalRoot .sheet .btn-row, #modalRoot .form-sheet .btn-row { gap:9px; }
+  #modalRoot .sheet .btn, #modalRoot .form-sheet .btn { min-height:48px; border-radius:16px; }
+
+  /* Responsive balance */
+  @media (max-width:390px) {
+    #main .chip-row.segmented-control > .chip { padding-inline:11px; font-size:.8125rem; }
+    #main .lp-sort { width:100%; justify-content:flex-end; }
+    #main .lp-sort select { max-width:62vw; }
+    #main:not(:has(.dashboard-shell,.rp-page)) .cards { gap:8px; }
+    #main:not(:has(.dashboard-shell,.rp-page)) .cards > .card { padding:12px; }
+    #main :is(.tx-list,.inventory-list,.inventory-log-list,#customer-list,#supplier-list,#visit-list,#payment-list,#check-list,#invoice-list) { padding-inline:12px; }
+  }
+}
