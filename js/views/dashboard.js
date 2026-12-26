@@ -176,7 +176,7 @@
      come from calculateAllCustomerActions() as-is. This function only
      looks up the customer's name (read-only) and renders the existing
      dashboard-block/ledger-row markup used elsewhere on this page. */
-  function todaysActionsHtml(ctx) {
+  function todaysActionsHtml(ctx,picks) {
     // Prefer unified queue; fall back to legacy customer-only actions.
     let items = [];
     try {
@@ -190,6 +190,15 @@
         });
       }
     } catch (e) { return ''; }
+    if(picks.length){
+      const lookup=new Map(picks.map(r=>[r.id,r]));
+      const seen=new Set(items.map(a=>a.customerId));
+      items=items.map(a=>SalesDesk.present(a,lookup.get(a.customerId)));
+      for(const row of picks)if(!seen.has(row.id)&&row.kind!=='review')items.push(SalesDesk.present(null,row));
+      const order=a=>a.type==='prospect'?2:a.actionType==='payment_followup'||a.urgency==='critical'?0:
+        lookup.get(a.customerId)?.kind==='due'?1:a.actionType==='investigate'?3:2;
+      items.sort((a,b)=>order(a)-order(b));
+    }
     if (!items.length) {
       return '<div class="dashboard-block">' +
         dashSectionHead(dashboardIcon('actions',20), 'کارهای پیشنهادی امروز', '', '') +
@@ -297,10 +306,13 @@
      the full Watch List (#/watches). Per-occurrence rendering now lives
      in js/views/watches.js (WatchesView / WatchDetailView), which reads
      the same existing public Watch API used below. */
-  function watchSummaryHtml(ctx) {
+  function watchSummaryHtml(ctx,picks) {
     var rows = [];
     try { rows = typeof getActiveWatchOccurrences === 'function' ? (getActiveWatchOccurrences() || []) : []; } catch (e) { rows = []; }
-    if (!rows.length) return '';
+    const active=picks.filter(r=>r.kind!=='review');
+    const preview='<div class="dashboard-block sd-preview">'+dashSectionHead(dashboardIcon('actions',20),'فروش و پیگیری','#/watches','مشاهده همه')+
+      '<a class="sd-lead" href="#/watches"><strong>'+enToFaDigits(active.length)+' مشتری برای اقدام</strong><div>'+esc(active.length?active[0].name+' · '+active[0].title:enToFaDigits(picks.length)+' مورد برای بررسی')+'</div></a></div>';
+    if (!rows.length) return preview;
     var allActiveCount = rows.length;   /* full count, before the top-2 slice */
     rows = rows.slice().sort(function (a, b) {
       var rank = { critical: 4, high: 3, medium: 2, low: 1 };
@@ -338,10 +350,10 @@
         '<span class="bp-dashboard-watch-reason">' + esc(body(o)) + '</span>' +
         '</span><span class="bp-dashboard-watch-severity bp-sev-' + esc(sev) + '">' + esc(sevLabel) + '</span></a>';
     }).join('');
-    return '<div class="dashboard-block bp-dashboard-watch-block">' +
-      dashSectionHead(dashboardIcon('actions',20), 'هشدارهای زودهنگام', '#/watches', 'همه ' + enToFaDigits(total) + ' مورد') +
+    return preview+'<details class="sd-old"><summary>هشدارهای فعال · '+enToFaDigits(total)+'</summary><div class="dashboard-block bp-dashboard-watch-block">' +
+      dashSectionHead(dashboardIcon('actions',20), 'هشدارهای زودهنگام', '#/watches?filter=all', 'همه ' + enToFaDigits(total) + ' مورد') +
       '<div class="bp-dashboard-watch-list">' + cards + '</div>' +
-      '</div>';
+      '</div></details>';
   }
 
   function dashboardAlertBar(ctx) {
@@ -675,8 +687,10 @@
          Data sources, helpers, IDs, and event bindings are unchanged. */
      const alertBar = dashboardAlertBar(ctx);
     const todaySnapshot = todaySnapshotHtml(ctx);
-    const focusActions = todaysActionsHtml(ctx);
-    const watchSummary = watchSummaryHtml(ctx);
+    let picks=[];
+    try{picks=SalesDesk.current()}catch(e){console.error('sales',e)}
+    const focusActions = todaysActionsHtml(ctx,picks);
+    const watchSummary = watchSummaryHtml(ctx,picks);
     const namedOneOffConversions = namedOneOffConversionHtml();
     const activityInvoices = recentInvoicesHtml(ctx);
     const activityVisits = recentVisitsHtml();
