@@ -59,7 +59,7 @@
   #main .dashboard-shell .bp-dashboard-snapshot>.dashboard-block-head{display:none}
   #main .dashboard-shell .bp-dashboard-snapshot-grid{
     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;overflow:hidden;
-    background:linear-gradient(125deg,var(--hero-end),var(--hero));border-radius:26px;
+    background:var(--hero-gradient);border-radius:26px;
     padding:18px 20px;box-shadow:0 6px 18px #09283a13;
   }
   html #main .dashboard-shell .bp-dashboard-snapshot-grid .bp-dashboard-snapshot-item:nth-child(n){
@@ -293,7 +293,7 @@
  #modalRoot .inv-sheet-v2 .inv-line-fields{display:grid;grid-template-columns:1fr;gap:10px}
 }
 @media screen{
-#main .rp-page .rp-hero{background:linear-gradient(125deg,#135d62,#122f47);padding:20px;border-radius:24px;color:white}
+#main .rp-page .rp-hero{background:var(--hero-gradient);padding:20px;border-radius:24px;color:white}
 #main .rp-page .rp-hero :is(.rp-hero-num,.rp-hero-label,.rp-hero-unit,.rp-hero-sub,.rp-delta){color:white}
 .bi-wrap{--a:var(--vg-color-primary);--b:var(--vg-color-success);display:grid;grid-template-columns:minmax(0,1fr);gap:14px;line-height:1.75;font-size:15px}
 .bi-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
