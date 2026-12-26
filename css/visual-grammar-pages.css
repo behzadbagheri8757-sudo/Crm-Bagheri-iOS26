@@ -1901,3 +1901,31 @@ html[data-theme="dark"] #main .rp-hero-unit,html[data-theme="dark"] #main .rp-ca
 }
 .ds-sheet .ds-body .bp-qv-item{padding:8px 0;border-bottom:1px solid var(--vg-color-divider);}
 .ds-sheet .ds-body .bp-qv-item:last-child{border-bottom:0;}
+
+/* ds-shell step 3: header becomes one hero card (same gradient as the Sales lead card).
+   Name, phone, call, balance, status chip and last purchase sit inside it; close and expand
+   sit on its top-left corner. Body spacing and the «جزئیات بیشتر» control follow the same look. */
+.ds-head{grid-template-columns:minmax(0,1fr);padding:4px 16px 12px;}
+.ds-head-main{display:grid;grid-template-columns:minmax(0,1fr) max-content;column-gap:12px;align-items:center;
+  grid-column:1;grid-row:1;position:relative;box-sizing:border-box;padding:16px 18px 14px;border-radius:22px;
+  background:linear-gradient(115deg,#125e62,#143047);color:#fff;box-shadow:0 6px 18px rgba(20,48,71,.22);}
+.ds-head-main>.ds-title{color:#fff;padding-inline-start:36px;font-size:18px;font-weight:650;}
+.ds-head-main .ds-meta{color:rgba(255,255,255,.8);margin-top:4px;}
+.ds-head-main .ds-meta .ds-owner,.ds-head-main .ds-meta .ds-phone{color:rgba(255,255,255,.92);}
+.ds-head-main .ds-balance{color:#fff;font-size:26px;}
+.ds-head-main .ds-balance.is-debt{color:#ffd3c9;}
+.ds-head-main .ds-balance small,.ds-head-main .ds-balance-label{color:rgba(255,255,255,.8);}
+.ds-head-main .ds-balance-foot{margin-top:4px;}
+.ds-head-main .ds-chip{background:rgba(255,255,255,.16);color:#fff;}
+.ds-head-main .ds-chip.is-danger{background:rgba(255,255,255,.2);color:#ffd3c9;}
+.ds-head-main .ds-chip.is-warning{background:rgba(255,255,255,.2);color:#ffe3a3;}
+.ds-head-main .ds-chip.is-success{background:rgba(255,255,255,.2);color:#c6f5dc;}
+.ds-head-main .ds-last{color:rgba(255,255,255,.78);}
+.ds-head-main .ds-call{background:#fff;color:var(--vg-color-primary);width:44px;height:44px;}
+.ds-head-tools{grid-column:1;grid-row:1;justify-self:start;align-self:start;z-index:2;margin:10px 10px 0;}
+.ds-head-tools .ds-close,.ds-head-tools .ds-size{color:#fff;}
+.ds-head-tools .ds-close{color:rgba(255,255,255,.9);}
+.ds-body{padding-top:14px;}
+.ds-body .bp-qv-story,.ds-body .bp-qv-group,.ds-body .bp-qv-section{box-shadow:0 1px 2px rgba(11,31,58,.04),var(--vg-shadow-group);}
+.ds-more{margin-top:14px;min-height:46px;border-radius:999px;background:var(--vg-color-primary-soft);font-weight:650;}
+.ds-body .bp-qv-action-hint{border-radius:14px;}
