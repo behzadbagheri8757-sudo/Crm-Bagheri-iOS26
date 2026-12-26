@@ -1410,7 +1410,7 @@
         detailBtn('payment', 'ثبت پرداخت', 'act-pay') +
         detailBtn('visit', 'ثبت ویزیت', 'act-visit') +
       '</div>' +
-      '<div class="btn-row" style="margin-bottom:0;">' +
+      '<div class="btn-row" style="margin:8px 0 18px;">' +
         '<button type="button" class="btn secondary" id="act-more">سایر عملیات ›</button>' +
       '</div>' +
 
