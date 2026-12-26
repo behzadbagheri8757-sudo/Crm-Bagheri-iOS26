@@ -49,7 +49,7 @@ html[data-theme="dark"]{--disc-sep:var(--vg-color-divider);}
 #main.customer-detail-view .cd-push-page .cards > .card .label{margin:0;font-size:15px;font-weight:500;color:var(--vg-color-text-muted);}
 #main.customer-detail-view .cd-push-page .cards > .card .value{margin:0;font-size:15px;font-weight:600;text-align:end;font-variant-numeric:tabular-nums;color:var(--vg-color-text);}
 #main.customer-detail-view .cd-push-page .customer-last-visit-card{margin:16px 0 0;padding:14px 16px;border-radius:14px;}
-#main.customer-detail-view .cd-records-nav{box-sizing:border-box;margin:0 0 16px;background:var(--vg-color-surface);border-radius:14px;overflow:hidden;}
+#main.customer-detail-view .cd-records-nav{box-sizing:border-box;margin:0 0 16px;background:var(--vg-color-surface);border-radius:23px;overflow:hidden;}
 #main.customer-detail-view .cd-records-nav > a.cd-push-row{margin:0;border-radius:0;background:transparent;box-shadow:none;min-height:52px;background-image:linear-gradient(var(--disc-sep), var(--disc-sep));background-repeat:no-repeat;background-size:calc(100% - 16px) .5px;background-position:left bottom;}
 #main.customer-detail-view .cd-records-nav > a.cd-push-row:last-child{background-image:none;}
 .dash-commitments{box-sizing:border-box;margin:0 0 16px;background:var(--vg-color-surface);border-radius:14px;overflow:hidden;}
