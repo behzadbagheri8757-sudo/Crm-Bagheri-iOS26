@@ -311,6 +311,54 @@
     });
   }
 
+  /* Alerts tab in the same visual language as the Sales tab (sd-* classes). Rows still
+     navigate through the existing data-watch-id / data-sales handlers. */
+  function alertDeskHtml(shown, sets, filter) {
+    var tabs = '<div class="sd-tabs" id="watch-filters" role="group" aria-label="فیلتر هشدارها">' +
+      WATCH_FILTERS.map(function (f) {
+        return '<button type="button" data-watch-filter="' + f.id + '" aria-pressed="' + (filter === f.id) + '">' +
+          esc(f.label) + ' ' + enToFaDigits(sets[f.id].length) + '</button>';
+      }).join('') + '</div>';
+    var lead = '<div class="sd-lead"><strong>هشدارهای زودهنگام</strong><div>' +
+      esc(WATCH_FILTER_HINTS[filter] || WATCH_FILTER_HINTS.all) + '</div></div>';
+    var groups = Object.create(null), order = [];
+    shown.slice().sort(function (a, b) {
+      var cmp = customerNameById(a.customerId).localeCompare(customerNameById(b.customerId), 'fa');
+      return cmp || String(a.id || '').localeCompare(String(b.id || ''));
+    }).forEach(function (o) {
+      var key = String(o.customerId || '');
+      if (!groups[key]) { groups[key] = { cid: o.customerId, name: customerNameById(o.customerId), items: [] }; order.push(key); }
+      groups[key].items.push(o);
+    });
+    var cards = order.map(function (key) {
+      var g = groups[key];
+      var items = g.items.map(function (o) {
+        var prod = productNameForOccurrence(o) || categoryLabel(o.watchCategory);
+        var sentence = humanSentence(o);
+        var reviewed = !!o.reason;
+        return '<div class="sd-job">' +
+          '<strong>' + esc(prod) + '</strong>' +
+          '<small>' + esc(levelLabel(o.level)) + (reviewed ? ' · علت ثبت شده' : '') + '</small>' +
+          (sentence ? '<p>' + esc(sentence) + '</p>' : '') +
+          '<footer><button type="button" data-watch-id="' + esc(o.id) + '">بررسی</button>' +
+          '<button type="button" data-sales="reason" data-ref="' + esc(o.id) + '">ثبت پاسخ</button></footer>' +
+        '</div>';
+      }).join('');
+      return '<article class="sd-card"><header><a href="#/customer?id=' + encodeURIComponent(g.cid) + '">' +
+        esc(g.name) + ' ‹</a><small>' + enToFaDigits(g.items.length) + ' مورد</small></header>' + items + '</article>';
+    }).join('');
+    var emptyText = {
+      all: 'هشدار فعالی نیست',
+      attention: 'هشدار با شدت زیاد وجود ندارد',
+      unvisited: 'همه مشتریان ویزیت شده‌اند',
+      check_due: 'چک سررسیدگذشته یا نزدیک سررسید وجود ندارد'
+    }[filter] || 'موردی با این فیلتر پیدا نشد';
+    var body = shown.length ? cards : '<p class="sd-script">' + esc(emptyText) + '</p>';
+    var flag = '';
+    return '<div class="sd-board">' + lead + tabs +
+      '<div class="lp-count sd-count">' + enToFaDigits(shown.length) + ' مورد</div>' + body + '</div>';
+  }
+
   function renderWatchList(root) {
     if (!root) return;
     var occs = [];
@@ -392,13 +440,13 @@
     ensureWatchSkeleton(root);
     var body = root.querySelector('#watch-body');
     var followN = sets.followup.length;
-    body.innerHTML = modes(sets)+(watchFilter==='sales'?salesHtml(q,sets):
+    body.innerHTML = modes(sets)+(watchFilter==='sales'?salesHtml(q,sets):(isFollowUp?
       '<div class="watch-page-head"><div><h2 class="section-title">هشدارهای زودهنگام</h2><div class="watch-page-hint">' + esc(WATCH_FILTER_HINTS[watchFilter] || WATCH_FILTER_HINTS.all) + '</div></div></div>' +
       (isFollowUp?'':filtersHtml(sets)) +
       '<div class="lp-summary-row"><div class="lp-summary"><span class="lp-count">' + enToFaDigits(shown.length) + ' مورد</span>' +
         (followN&&!isFollowUp ? '<button type="button" class="lp-flag" data-watch-filter="followup">' + enToFaDigits(followN) + ' پیگیری باز</button>' : '') +
       '</div></div>' +
-      html);
+      html:alertDeskHtml(shown,sets,watchFilter)));
 
     var bar = root.querySelector('#watch-filters');
     if (bar) {
