@@ -8,7 +8,6 @@ const PRECACHE_URLS=[
   "css/10-disclosure.css",
   "css/app.css",
   "css/ios26.css",
-  "css/picker-refine.css",
   "css/shamsi-calendar.css",
   "css/visual-grammar-components.css",
   "css/visual-grammar-pages.css",
