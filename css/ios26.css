@@ -282,7 +282,7 @@
  #modalRoot .inv-sheet-v2 .inv-qty-step{width:44px;flex-basis:44px}
  #modalRoot .inv-sheet-v2 .inv-line-field-label{font-size:14px;font-weight:500}
  #modalRoot .inv-sheet-v2 .inv-line-name,#modalRoot .inv-picker-list .prod-drop-name{font-size:16px;font-weight:600}
- #modalRoot .inv-picker-list :is(.prod-drop-stock,.prod-drop-hint){font-size:13px;color:var(--vg-color-text-secondary)}
+ #modalRoot .inv-picker-list :is(.prod-drop-stock,.prod-drop-hint){color:var(--vg-color-text-secondary)}
  #modalRoot .inv-sheet-v2 .inv-items-card>#add-row{background:var(--vg-color-primary-soft)!important;min-height:52px;color:var(--vg-color-primary)}
  #modalRoot .inv-sheet-v2 .inv-customer-selected-name{white-space:normal;overflow-wrap:anywhere}
  html[data-theme=dark] #modalRoot .inv-sheet-v2 .inv-add-line-icon{color:#102137}

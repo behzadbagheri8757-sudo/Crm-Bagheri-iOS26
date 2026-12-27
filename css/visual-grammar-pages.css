@@ -1202,14 +1202,18 @@ html .inv-picker-spacer{display:block;}
 html .inv-picker-layer .lp-search-row{padding:10px 12px 4px;margin:0;}
 html .inv-picker-layer .chip-row{margin:6px 12px 10px;}
 html .inv-picker-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 12px 24px;display:flex;flex-direction:column;gap:0;}
-html .inv-picker-list .prod-drop-item{display:flex;align-items:center;gap:10px;min-height:52px;padding:10px 14px;background:var(--vg-color-surface);border-bottom:0.5px solid rgba(60,60,67,0.12);cursor:pointer;-webkit-tap-highlight-color:transparent;}
+html .inv-picker-colhead{display:flex;align-items:center;justify-content:space-between;padding:4px 16px 8px;font-size:12px;font-weight:500;color:var(--vg-color-text-muted);}
+html .inv-picker-colhead span:last-child{min-width:48px;text-align:left;}
+html .inv-picker-list .prod-drop-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;box-sizing:border-box;height:72px;min-height:72px;max-height:72px;padding:8px 14px;background:var(--vg-color-surface);border-bottom:0.5px solid rgba(60,60,67,0.12);cursor:pointer;-webkit-tap-highlight-color:transparent;}
 html .inv-picker-list .prod-drop-item:first-child{border-top-left-radius:12px;border-top-right-radius:12px;}
 html .inv-picker-list .prod-drop-item:last-child{border-bottom:0;border-bottom-left-radius:12px;border-bottom-right-radius:12px;}
 html .inv-picker-list .prod-drop-item:active{background:var(--vg-color-surface-soft, #E5E5EA);}
-html .inv-picker-list .prod-drop-main{flex:1;min-width:0;}
-html .inv-picker-list .prod-drop-name{display:block;font-size:15px;font-weight:500;color:var(--vg-color-text);}
-html .inv-picker-list .prod-drop-stock{font-size:12px;color:var(--vg-color-text-muted);font-variant-numeric:tabular-nums;}
-html .inv-picker-list .prod-drop-chevron{color:var(--vg-color-text-muted);font-size:16px;}
+html .inv-picker-list .prod-drop-main{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;}
+html .inv-picker-list .prod-drop-name{display:block;font-size:16px;font-weight:600;line-height:1.3;color:var(--vg-color-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+html .inv-picker-list .prod-drop-hint{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-width:0;}
+html .inv-picker-list .prod-drop-hint .bp-hint-line{display:block;font-size:12px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+html .inv-picker-list .prod-drop-stock{font-size:15px;font-weight:500;line-height:1;color:var(--vg-color-text);font-variant-numeric:tabular-nums;white-space:nowrap;min-width:48px;text-align:left;}
+html .inv-picker-list .prod-drop-stock::before{content:none;}
 html .inv-picker-empty{padding:28px 12px;text-align:center;font-size:14px;color:var(--vg-color-text-muted);}
 
 /* ---- فاکتور: پنل روش دریافت زیر سگمنت (نه روی آن)، تا لنز و انتخاب دیده شوند ---- */
