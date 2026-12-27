@@ -3237,6 +3237,21 @@ function openInvoiceForm(cid, editInv, opts){
     `;
   }
 
+  /* Picker-only row: name + customer-specific hints (up to 2 lines) + stock.
+     No chevron (selecting is an action, not navigation). Stock label lives in the column header. */
+  function pickerItemHtml(idx, p){
+    const hl = productHint(p.id);
+    return `
+      <div class="prod-drop-item pick-item" data-row="${idx}" data-pid="${esc(p.id)}" role="button" tabindex="0">
+        <span class="prod-drop-main">
+          <span class="prod-drop-name">${esc(p.name)}</span>
+          ${hl.length ? `<span class="prod-drop-hint">${window.BagheriPresent.hintHtml(hl)}</span>` : ''}
+        </span>
+        <span class="prod-drop-stock">${enToFaDigits(fmtQtyDisplay(p.stockQty||0))}</span>
+      </div>
+    `;
+  }
+
   function itemsHtml(){
     return rows.map((r,idx)=>{
       const prod = invoiceProduct(r.productId);
@@ -3832,7 +3847,7 @@ function openInvoiceForm(cid, editInv, opts){
         if(!box) return;
         const list = pickerItems();
         box.innerHTML = list.length
-          ? list.map(p=>productDropItemHtml(pickerRow, p)).join('')
+          ? '<div class="inv-picker-colhead" aria-hidden="true"><span>کالا</span><span>موجودی</span></div>' + list.map(p=>pickerItemHtml(pickerRow, p)).join('')
           : '<div class="inv-picker-empty">کالایی برای این فیلتر پیدا نشد</div>';
       }
       function closeProductPicker(){
