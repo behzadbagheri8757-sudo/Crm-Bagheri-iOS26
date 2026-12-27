@@ -3226,23 +3226,6 @@ function openInvoiceForm(cid, editInv, opts){
     const hl = productHint(p.id);
     return `
       <div class="prod-drop-item" data-row="${idx}" data-pid="${esc(p.id)}" role="button" tabindex="0">
-        <span class="prod-drop-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg></span>
-        <span class="prod-drop-main">
-          <span class="prod-drop-name">${esc(p.name)}</span>
-          ${hl.length ? `<span class="prod-drop-hint">${window.BagheriPresent.hintHtml(hl)}</span>` : ''}
-        </span>
-        <span class="prod-drop-stock">${enToFaDigits(fmtQtyDisplay(p.stockQty||0))}</span>
-        <span class="prod-drop-chevron" aria-hidden="true">›</span>
-      </div>
-    `;
-  }
-
-  /* Picker-only row: name + customer-specific hints (up to 2 lines) + stock.
-     No chevron (selecting is an action, not navigation). Stock label lives in the column header. */
-  function pickerItemHtml(idx, p){
-    const hl = productHint(p.id);
-    return `
-      <div class="prod-drop-item pick-item" data-row="${idx}" data-pid="${esc(p.id)}" role="button" tabindex="0">
         <span class="prod-drop-main">
           <span class="prod-drop-name">${esc(p.name)}</span>
           ${hl.length ? `<span class="prod-drop-hint">${window.BagheriPresent.hintHtml(hl)}</span>` : ''}
@@ -3847,7 +3830,7 @@ function openInvoiceForm(cid, editInv, opts){
         if(!box) return;
         const list = pickerItems();
         box.innerHTML = list.length
-          ? '<div class="inv-picker-colhead" aria-hidden="true"><span>کالا</span><span>موجودی</span></div>' + list.map(p=>pickerItemHtml(pickerRow, p)).join('')
+          ? '<div class="inv-picker-colhead" aria-hidden="true"><span>کالا</span><span>موجودی</span></div>' + list.map(p=>productDropItemHtml(pickerRow, p)).join('')
           : '<div class="inv-picker-empty">کالایی برای این فیلتر پیدا نشد</div>';
       }
       function closeProductPicker(){
