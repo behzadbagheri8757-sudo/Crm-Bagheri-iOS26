@@ -148,6 +148,7 @@
       natural = cap;
     }
     S.root.style.setProperty('--ds-p', prevP);
+    if (S.cfg && Number(S.cfg.compactRatio) > 0) natural = Math.floor(vh * Math.min(.85, Math.max(.35, Number(S.cfg.compactRatio))));
     S.compactPx = natural;
     document.body.style.setProperty('--ds-foot-h', ac + 'px');
   }
@@ -446,7 +447,7 @@
   function open(cfg) {
     cfg = cfg || {};
     build();
-    if (modalVisible()) { if (typeof cfg.onClose === 'function') { try { cfg.onClose('blocked'); } catch (_) {} } return; }
+    if (modalVisible() && !cfg.allowOverModal) { if (typeof cfg.onClose === 'function') { try { cfg.onClose('blocked'); } catch (_) {} } return; }
     if (S.state === 'open') { replaceContent(cfg); return; }
     if (S.state === 'closing') {
       // شیت قبلی هنوز می‌رود: این درخواست را نگه دار تا کاملاً بسته شود (بدون پرش و بدون محتوای نیمه‌کاره)
@@ -464,6 +465,7 @@
     clearTimeout(S.backTimer);
     S.state = 'open';
     S.cfg = cfg;
+    S.root.classList.toggle('ds-invoice-picker', !!cfg.rootClass && cfg.rootClass === 'ds-invoice-picker');
     fill(cfg);
     if (!S.prevFocus) S.prevFocus = document.activeElement;
     applyCompactSize();
@@ -545,8 +547,9 @@
     sync();
     var next = S.pending;
     S.pending = null;
+    S.root.classList.remove('ds-invoice-picker');
     if (next) {
-      if (modalVisible()) { if (typeof next.onClose === 'function') { try { next.onClose('blocked'); } catch (_) {} } }
+      if (modalVisible() && !next.allowOverModal) { if (typeof next.onClose === 'function') { try { next.onClose('blocked'); } catch (_) {} } }
       else show(next);
     }
   }

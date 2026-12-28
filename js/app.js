@@ -3257,7 +3257,7 @@ function openInvoiceForm(cid, editInv, opts){
           <div class="inv-line-qtyrate inv-line-fields">
             <div class="inv-line-field">
               <span class="inv-line-field-label">تعداد</span>
-              <span class="inv-qty-stepper"><button type="button" class="inv-qty-step" data-row="${idx}" data-step="1" aria-label="اضافه کردن تعداد">+</button><input type="text" inputmode="decimal" data-row="${idx}" class="row-qty inv-mini-input" aria-label="تعداد" value="${enToFaDigits(fmtQtyDisplay(r.qty||0))}"><button type="button" class="inv-qty-step" data-row="${idx}" data-step="-1" aria-label="کم کردن تعداد">−</button></span>
+              <span class="inv-qty-stepper"><button type="button" class="inv-qty-step" data-row="${idx}" data-step="1" aria-label="اضافه کردن تعداد"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><input type="text" inputmode="decimal" data-row="${idx}" class="row-qty inv-mini-input" aria-label="تعداد" value="${enToFaDigits(fmtQtyDisplay(r.qty||0))}"><button type="button" class="inv-qty-step" data-row="${idx}" data-step="-1" aria-label="کم کردن تعداد"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button></span>
             </div>
             <div class="inv-line-field">
               <span class="inv-line-field-label">قیمت واحد</span>
@@ -3835,6 +3835,8 @@ function openInvoiceForm(cid, editInv, opts){
       const save = document.getElementById('inv-picker-save');
       if(countEl) countEl.textContent = enToFaDigits(String(count)) + ' قلم انتخاب شده';
       if(save){ save.disabled = count===0; save.textContent = count ? 'ثبت ' + enToFaDigits(String(count)) + ' قلم' : 'ثبت انتخاب‌ها'; }
+      const action = document.querySelector('#detentRoot.ds-invoice-picker .ds-act[data-ds-action="commit-picker"]');
+      if(action){ action.disabled = count===0; action.textContent = count ? 'ثبت ' + enToFaDigits(String(count)) + ' قلم' : 'ثبت انتخاب‌ها'; }
     }
     function renderPickerList(){
       const box = document.getElementById('inv-picker-list');
@@ -3847,14 +3849,13 @@ function openInvoiceForm(cid, editInv, opts){
         return `<div class="inv-picker-item${selected?' is-selected':''}" data-pid="${esc(p.id)}" role="button" tabindex="0" aria-pressed="${selected?'true':'false'}">
           <span class="inv-picker-item-main"><span class="inv-picker-item-name">${esc(p.name)}</span>${hint.length?`<span class="inv-picker-item-hint">${window.BagheriPresent.hintHtml(hint)}</span>`:''}</span>
           <span class="inv-picker-item-side"><span class="inv-picker-stock">${enToFaDigits(fmtQtyDisplay(p.stockQty||0))}</span>
-          ${selected?`<span class="inv-picker-stepper"><button type="button" data-picker-step="-1" data-pid="${esc(p.id)}" aria-label="کاهش تعداد">−</button><span>${enToFaDigits(fmtQtyDisplay(qty))}</span><button type="button" data-picker-step="1" data-pid="${esc(p.id)}" aria-label="افزایش تعداد">+</button></span>`:'<span class="inv-picker-add">افزودن</span>'}</span>
+          ${selected?`<span class="inv-picker-stepper"><button type="button" data-picker-step="-1" data-pid="${esc(p.id)}" aria-label="کاهش تعداد"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><span>${enToFaDigits(fmtQtyDisplay(qty))}</span><button type="button" data-picker-step="1" data-pid="${esc(p.id)}" aria-label="افزایش تعداد"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span>`:'<span class="inv-picker-add">افزودن</span>'}</span>
         </div>`;
       }).join('') : '<div class="inv-picker-empty">کالایی برای این جست‌وجو پیدا نشد</div>';
       pickerUpdateFooter();
     }
     function closeProductPicker(){
-      const layer = document.getElementById('inv-picker-layer');
-      if(layer) layer.remove();
+      if(window.DetentSheet && DetentSheet.isOpen && DetentSheet.isOpen()) DetentSheet.close('picker-close');
       prodDropOpenRow = null;
       pickerRow = null;
       pickerSelection.clear();
@@ -3862,11 +3863,9 @@ function openInvoiceForm(cid, editInv, opts){
       pickerDragMoved = false;
     }
     function setPickerDetent(next){
-      const layer = document.getElementById('inv-picker-layer');
-      if(!layer) return;
       pickerDetent = next==='expanded'?'expanded':'compact';
-      layer.classList.toggle('is-expanded', pickerDetent==='expanded');
-      const toggle = layer.querySelector('.inv-picker-size');
+      if(window.DetentSheet && DetentSheet.isOpen && DetentSheet.isOpen()) DetentSheet.setDetent(pickerDetent);
+      const toggle = document.querySelector('#detentRoot.ds-invoice-picker .ds-size');
       if(toggle){ toggle.setAttribute('aria-expanded', pickerDetent==='expanded'?'true':'false'); toggle.setAttribute('aria-label', pickerDetent==='expanded'?'کوچک‌تر کردن پنجره':'بزرگ‌تر کردن پنجره'); }
     }
     function commitPickerSelection(){
@@ -3898,71 +3897,45 @@ function openInvoiceForm(cid, editInv, opts){
     }
     function openProductDrop(idx){
       idx = String(idx);
-      if(!rows[idx]) return;
-      closeProductPicker();
+      if(!rows[idx] || !window.DetentSheet) return;
+      if(DetentSheet.isOpen && DetentSheet.isOpen()) DetentSheet.close('replace-picker');
       pickerRow = idx; pickerFilter = 'all'; pickerQuery = ''; pickerDetent='compact';
       pickerSelection = new Map();
       const current = rows[idx];
-      if(current.productId){ pickerSelection.set(String(current.productId), {qty:Number(current.qty)||1}); }
+      if(current.productId) pickerSelection.set(String(current.productId), {qty:Number(current.qty)||1});
       prodDropOpenRow = idx;
-      const host = document.body;
-      if(!host) return;
-      const layer = document.createElement('div');
-      layer.id = 'inv-picker-layer';
-      layer.className = 'inv-picker-layer';
-      layer.innerHTML = `<div class="inv-picker-backdrop" data-picker-close="1"></div>
-        <section class="inv-picker-sheet" role="dialog" aria-modal="true" aria-label="انتخاب محصولات">
-          <div class="inv-picker-grab-zone"><button type="button" class="inv-picker-grabber" aria-label="تغییر اندازه پنجره"></button></div>
-          <header class="inv-picker-head"><button type="button" class="inv-picker-close" aria-label="بستن">×</button><strong>انتخاب محصولات</strong><button type="button" class="inv-picker-size" aria-expanded="false" aria-label="بزرگ‌تر کردن پنجره">⌃</button></header>
-          <div class="inv-picker-search-wrap"><span aria-hidden="true">⌕</span><input id="inv-picker-search" type="search" placeholder="جستجوی نام محصول..." autocomplete="off" aria-label="جستجوی محصول"></div>
-          <div class="inv-picker-filters" id="inv-picker-filters"><button type="button" class="is-active" data-pick-filter="all">همه</button><button type="button" data-pick-filter="frequent">پرخرید</button><button type="button" data-pick-filter="recent">آخرین خرید</button><button type="button" data-pick-filter="visit">پیشنهاد ویزیت</button></div>
-          <div class="inv-picker-list" id="inv-picker-list"></div>
-          <footer class="inv-picker-footer"><span id="inv-picker-count">۰ قلم انتخاب شده</span><button type="button" id="inv-picker-save" disabled>ثبت انتخاب‌ها</button></footer>
-        </section>`;
-      host.appendChild(layer);
-      const sheet = layer.querySelector('.inv-picker-sheet');
-      const close = ()=>closeProductPicker();
-      layer.querySelector('.inv-picker-close').addEventListener('click', close);
-      layer.querySelector('[data-picker-close]').addEventListener('click', close);
-      layer.querySelector('.inv-picker-size').addEventListener('click', ()=>setPickerDetent(pickerDetent==='expanded'?'compact':'expanded'));
-      layer.querySelector('.inv-picker-grabber').addEventListener('click', ()=>{ if(pickerDragMoved){ pickerDragMoved=false; return; } setPickerDetent(pickerDetent==='expanded'?'compact':'expanded'); });
-      layer.querySelector('.inv-picker-search-wrap input').addEventListener('input', e=>{ pickerQuery=e.target.value; renderPickerList(); });
-      layer.querySelectorAll('[data-pick-filter]').forEach(btn=>btn.addEventListener('click', ()=>{
+      const bodyHtml = `<div class="inv-picker-content" dir="rtl">
+        <div class="inv-picker-search-wrap"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></svg><input id="inv-picker-search" type="search" placeholder="جستجوی نام محصول..." autocomplete="off" aria-label="جستجوی محصول"></div>
+        <div class="inv-picker-filters" id="inv-picker-filters"><button type="button" class="is-active" data-pick-filter="all">همه</button><button type="button" data-pick-filter="frequent">پرخرید</button><button type="button" data-pick-filter="recent">آخرین خرید</button><button type="button" data-pick-filter="visit">پیشنهاد ویزیت</button></div>
+        <div class="inv-picker-list" id="inv-picker-list"></div>
+        <div class="inv-picker-count" id="inv-picker-count">۰ قلم انتخاب شده</div>
+      </div>`;
+      DetentSheet.open({
+        allowOverModal:true, rootClass:'ds-invoice-picker', compactRatio:.52, detent:'compact',
+        headerHtml:'<h3 class="ds-title" data-ds-title>انتخاب محصولات</h3>',
+        bodyHtml:bodyHtml,
+        actions:[{key:'commit-picker',label:'ثبت انتخاب‌ها',primary:true}],
+        onAction:function(key){ if(key==='commit-picker') commitPickerSelection(); },
+        onClose:function(){ prodDropOpenRow=null; pickerRow=null; pickerSelection.clear(); }
+      });
+      const root=document.querySelector('#detentRoot.ds-invoice-picker');
+      if(!root) return;
+      root.querySelector('#inv-picker-search').addEventListener('input',e=>{ pickerQuery=e.target.value; renderPickerList(); });
+      root.querySelectorAll('[data-pick-filter]').forEach(btn=>btn.addEventListener('click',()=>{
         pickerFilter=btn.getAttribute('data-pick-filter');
-        layer.querySelectorAll('[data-pick-filter]').forEach(b=>b.classList.toggle('is-active',b===btn));
+        root.querySelectorAll('[data-pick-filter]').forEach(b=>b.classList.toggle('is-active',b===btn));
         renderPickerList();
       }));
-      layer.querySelector('#inv-picker-list').addEventListener('click', e=>{
+      root.querySelector('#inv-picker-list').addEventListener('click',e=>{
         const step=e.target.closest('[data-picker-step]');
-        if(step){
-          e.preventDefault(); e.stopPropagation();
-          const pid=String(step.dataset.pid), item=pickerSelection.get(pid);
-          if(item){ const next=Math.round(((Number(item.qty)||1)+(Number(step.dataset.pickerStep)||0))*1000)/1000;
-            if(next<=0) pickerSelection.delete(pid); else item.qty=next;
-            renderPickerList(); }
-          return;
-        }
+        if(step){ e.preventDefault(); e.stopPropagation(); const pid=String(step.dataset.pid), item=pickerSelection.get(pid);
+          if(item){ const next=Math.round(((Number(item.qty)||1)+(Number(step.dataset.pickerStep)||0))*1000)/1000; if(next<=0) pickerSelection.delete(pid); else item.qty=next; renderPickerList(); } return; }
         const row=e.target.closest('.inv-picker-item'); if(!row) return;
-        const pid=String(row.dataset.pid), existing=pickerSelection.get(pid);
-        if(existing) pickerSelection.delete(pid); else pickerSelection.set(pid,{qty:1});
+        const pid=String(row.dataset.pid); if(pickerSelection.has(pid)) pickerSelection.delete(pid); else pickerSelection.set(pid,{qty:1});
         renderPickerList();
       });
-      layer.querySelector('#inv-picker-list').addEventListener('keydown', e=>{
-        if(e.key!=='Enter' && e.key!==' ') return;
-        const row=e.target.closest('.inv-picker-item');
-        if(row && !e.target.closest('button')){ e.preventDefault(); row.click(); }
-      });
-      layer.querySelector('#inv-picker-save').addEventListener('click', commitPickerSelection);
-      // Drag the handle/header to switch between the two stable detents.
-      const dragStart=e=>{ if(e.target.closest('input') || (e.target.closest('button') && !e.target.closest('.inv-picker-grabber'))) return; pickerDragMoved=false; pickerDrag={y:e.clientY,t:Date.now(),lastY:e.clientY}; };
-      const dragMove=e=>{ if(!pickerDrag) return; pickerDrag.lastY=e.clientY; };
-      const dragEnd=()=>{ if(!pickerDrag) return; const delta=pickerDrag.lastY-pickerDrag.y; if(Math.abs(delta)>35){ pickerDragMoved=true; setPickerDetent(delta<0?'expanded':'compact'); } pickerDrag=null; };
-      sheet.querySelector('.inv-picker-grab-zone').addEventListener('pointerdown',e=>{ dragStart(e); if(pickerDrag && e.target.setPointerCapture) { try{ e.target.setPointerCapture(e.pointerId); }catch(err){} } });
-      sheet.querySelector('.inv-picker-grab-zone').addEventListener('pointermove',dragMove);
-      sheet.querySelector('.inv-picker-grab-zone').addEventListener('pointerup',dragEnd);
-      sheet.querySelector('.inv-picker-grab-zone').addEventListener('pointercancel',dragEnd);
+      root.querySelector('#inv-picker-list').addEventListener('keydown',e=>{ if(e.key!=='Enter'&&e.key!==' ')return; const row=e.target.closest('.inv-picker-item'); if(row&&!e.target.closest('button')){e.preventDefault();row.click();} });
       renderPickerList();
-      setPickerDetent('compact');
     }
 
     function selectProduct(idx, productId){
@@ -4020,7 +3993,7 @@ function openInvoiceForm(cid, editInv, opts){
       document._invProdDropOutsideBound = true;
       document.addEventListener('pointerdown', function(e){
         document._invPickerTapPending = false;      // every new touch starts clean
-        if(e.target.closest('.prod-drop') || e.target.closest('.row-product-search') || e.target.closest('#inv-picker-layer')) return;
+        if(e.target.closest('.prod-drop') || e.target.closest('.row-product-search') || e.target.closest('#inv-picker-layer, #detentRoot.ds-invoice-picker')) return;
         const active = document._invProdDropActive;
         if(!active || active.openRow == null) return;
         document._invPickerTapPending = true;       // this tap only closes the picker (see row click handler)
