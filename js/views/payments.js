@@ -115,7 +115,7 @@
       0
     );
 
-    sumEl.innerHTML = `<span class="lp-count">${enToFaDigits(String(rows.length))} پرداخت<span class="lp-sep" aria-hidden="true">·</span>${toman(totalAmount)} ت</span>`;
+    sumEl.innerHTML = `<span class="lp-count">${enToFaDigits(String(rows.length))} پرداخت<br>${toman(totalAmount)} ت</span>`;
 
     if (!rows.length) {
       listEl.innerHTML = `

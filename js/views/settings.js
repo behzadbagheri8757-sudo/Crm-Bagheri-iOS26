@@ -77,7 +77,7 @@
     const storageError=localStorage.getItem('baqeri_auto_error');
     root.innerHTML = `
       <section class="health-panel" aria-label="سلامت اطلاعات">
-        <h2>وضعیت اطلاعات <bdi>v190.0 RC5</bdi></h2>
+        <h2>وضعیت اطلاعات <bdi>v190.2 UI.1</bdi></h2>
         <dl>
         <div><dt>پشتیبان داخلی</dt><dd>${esc(fmtDate(auto))}</dd></div>
         <div><dt>آخرین ارسال فایل</dt><dd>${esc(fmtDate(exp))}</dd></div>
@@ -125,7 +125,7 @@
           <div class="settings-warn">
             بازیابی اطلاعات فعلی را <b>جایگزین</b> می‌کند؛ قبلش نسخهٔ برگشت ذخیره می‌شود.
           </div>
-          <div class="field"><label>انتخاب فایل پشتیبان JSON</label>
+          <div class="field"><label for="import-file">انتخاب فایل پشتیبان JSON</label>
             <input type="file" id="import-file" accept="application/json,.json">
           </div>
           <div class="btn-row">

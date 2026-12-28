@@ -108,7 +108,7 @@
 
     const totalAll = collectVisits().length;
     const closedN = collectVisits().filter(r => r.visit.result === VISIT_RESULTS[2]).length;
-    sumEl.innerHTML = `<span class="lp-count">${enToFaDigits(String(rows.length))} ویزیت<span class="lp-sep" aria-hidden="true">·</span>${enToFaDigits(String(rows.filter(r => r.visit.result === VISIT_RESULTS[0] || r.visit.ordered).length))} سفارش</span>` +
+    sumEl.innerHTML = `<span class="lp-count">${enToFaDigits(String(rows.length))} ویزیت<br>${enToFaDigits(String(rows.filter(r => r.visit.result === VISIT_RESULTS[0] || r.visit.ordered).length))} سفارش</span>` +
       (closedN ? `<button type="button" class="lp-flag warn" data-vf="closed">${enToFaDigits(String(closedN))} فروشگاه بسته بود</button>` : '');
 
     if (!rows.length) {

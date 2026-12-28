@@ -70,7 +70,7 @@
 
     root.innerHTML =
       '<div class="btn-row" style="margin-bottom:10px;">' +
-      '<a class="btn secondary small" href="#/settings">← تنظیمات</a></div>' +
+      '<a class="btn secondary small" href="#/settings">بازگشت به تنظیمات</a></div>' +
       '<h2 class="section-title">موقعیت مکانی</h2>' +
       '<p class="tx-hint">ساختار: منطقه › مسیر › محله — مشترک مشتریان و مغازه‌های بالقوه.</p>' +
       '<div class="field"><label>منطقه جدید</label>' +

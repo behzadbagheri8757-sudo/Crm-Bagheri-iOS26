@@ -229,26 +229,12 @@
     };
   }
 
-  function filtersHtml(sets) {
-    return '<div class="bp-watch-filters segmented-control" id="watch-filters" role="group" aria-label="فیلتر هشدارها">' +
-      WATCH_FILTERS.map(function (f) {
-        var n = sets[f.id].length;
-        var on = watchFilter === f.id;
-        return '<button type="button" class="chip bp-watch-chip' + (on ? ' active' : '') + (n === 0 && !on ? ' is-zero' : '') + '"' +
-          ' data-watch-filter="' + f.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-          '<span class="bp-watch-chip-label">' + f.label + '</span>' +
-          '<span class="bp-watch-chip-count">' + enToFaDigits(n) + '</span>' +
-        '</button>';
-      }).join('') +
-    '</div>';
-  }
-
   /* Open follow-up: where does it stand against ITS OWN date (suppression.followUpDate)?
      No date => honest «بدون موعد» (the lifecycle stores none); otherwise overdue / today / in N days. */
   function followUpStatusBadge(o) {
     var dueDate = (o && o.suppression && o.suppression.followUpDate)
       ? String(o.suppression.followUpDate).slice(0, 10) : null;
-    if (!dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+    if (SalesDesk.day(dueDate) == null) {
       return { label: 'بدون موعد', cls: 'followup-status-none' };
     }
     var today = (typeof todayISO === 'function') ? todayISO() : new Date().toISOString().slice(0, 10);
@@ -275,7 +261,7 @@
     const link='#/customer?id='+encodeURIComponent(r.id);
     const scheduled=r.due.map((j,i)=>'<div class="sd-job">'+esc(faDate(j.date))+(r.due.length>1?' · '+esc(j.title):'')+(j.note?' · '+esc(j.note):'')+
       (j.ref?btn('finish','ثبت نتیجه',j.ref):'')+'</div>').join('');
-    return '<article class="sd-card" data-seller="'+esc(r.id)+'"><header><a href="'+link+'">'+esc(r.name)+' ‹</a><small>'+esc(r.route)+'</small></header>'+
+    return '<article class="sd-card" data-seller="'+esc(r.id)+'"><header><a href="'+link+'">'+esc(r.name)+'&nbsp;‹</a><small>'+esc(r.route)+'</small></header>'+
       '<strong>'+esc(r.title)+'</strong>'+(r.product?'<div class="sd-prod">'+esc(r.product)+'</div>':'')+
       (scheduled||'<p>'+esc(evidence)+'</p>')+
       (r.caution?'<p class="sd-care">'+esc(r.caution)+'</p>':'')+
@@ -285,25 +271,25 @@
       btn('visit','ثبت ویزیت')+(!r.caution&&r.kind!=='review'?btn('bill','فاکتور'):'')+
       (r.watchId?btn('reason','ثبت پاسخ',r.watchId):'')+'</footer></article>';
   }
-  function salesHtml(q,sets){
+  function salesHtml(q){
     const names={today:'اقدام',due:'قرارها',retain:'حفظ مشتری',order:'سفارش',review:'بررسی'};
     const rows=queue.filter(r=>!q||normalizePersianSearchText([r.name,r.product,r.route,...r.due.map(x=>x.note)].join(' ')).includes(q));
     const pool=k=>rows.filter(r=>k==='today'?r.kind!=='review':r.kind===k);
     const selected=pool(lane);
     return '<div class="sd-board"><div class="sd-lead"><strong>برنامهٔ فروش امروز</strong><div>'+enToFaDigits(pool('today').length)+' مشتری برای اقدام · '+enToFaDigits(pool('review').length)+' برای بررسی</div></div>'+
-      '<div class="sd-tabs">'+Object.keys(names).map(k=>'<button type="button" data-lane="'+k+'" aria-pressed="'+(lane===k)+'">'+names[k]+' '+enToFaDigits(pool(k).length)+'</button>').join('')+'</div>'+
+      '<div class="sd-tabs" role="group" aria-label="نوع اقدام">'+Object.keys(names).map(k=>'<button type="button" data-lane="'+k+'" aria-pressed="'+(lane===k)+'">'+names[k]+' '+enToFaDigits(pool(k).length)+'</button>').join('')+'</div>'+
       (deskFailed?'<p>ساخت برنامه ممکن نشد. هشدارها و پیگیری‌ها را جداگانه بررسی کن.</p>':selected.length?selected.slice(0,limit).map(salesCard).join(''):'<p class="sd-script">در این بخش موردی برای نمایش نیست.</p>')+
       (selected.length>limit?'<button type="button" data-sales="more">نمایش موارد بیشتر</button>':'')+
       '<details><summary>مبنای پیشنهادها</summary>قرارهای سررسیده اولویت دارند. الگوی عادی بر اساس ۴ تا ۹ نوبت خرید در روزهای جداگانه است. تغییر دو فاصلهٔ اخیر یا خرید نامنظم فقط پس از مهلت بیشتر به پیشنهاد احوال‌پرسی می‌رسد. وقفه نشانه‌ای برای پرسیدن است و ریزش قطعی نیست. سابقهٔ محدود، مرجوعی و ریسک پرداخت را در «بررسی» ببین. برای سنجش موعد، هر خرید قبلی فقط با اطلاعات پیش از همان خرید مقایسه می‌شود. نزدیکی یعنی اختلاف حداکثر دو روز یا یک‌چهارم فاصلهٔ معمول، هرکدام بیشتر باشد. ثبت ویزیت، خرید و پاسخ واچ روی پیشنهاد بعدی اثر دارد. پیگیری‌های بدون تاریخ فقط در «پیگیری‌ها» هستند.</details></div>';
   }
   function modes(sets){
-    return '<div class="sd-modes">'+[['sales','فروش'],['all','هشدارها'],['followup','پیگیری‌ها']].map(([k,t])=>'<button type="button" data-watch-filter="'+k+'" aria-pressed="'+(watchFilter===k||(k==='all'&&!['sales','followup'].includes(watchFilter)))+'">'+t+(k==='followup'?' '+enToFaDigits(sets.followup.length):'')+'</button>').join('')+'</div>';
+    return '<div class="sd-modes" role="group" aria-label="بخش فروش و پیگیری">'+[['sales','فروش'],['all','هشدارها'],['followup','پیگیری‌ها']].map(([k,t])=>'<button type="button" data-watch-filter="'+k+'" aria-pressed="'+(watchFilter===k||(k==='all'&&!['sales','followup'].includes(watchFilter)))+'">'+t+(k==='followup'?' '+enToFaDigits(sets.followup.length):'')+'</button>').join('')+'</div>';
   }
   function ensureWatchSkeleton(root) {
     if (root.querySelector('#watch-search') && root.querySelector('#watch-body')) return;
     root.innerHTML =
       '<div class="lp-search-row"><div class="field lp-search">' +
-      '<input id="watch-search" placeholder="جستجوی نام مشتری یا کالا..." value="' + esc(watchQuery) + '" autocomplete="off">' +
+      '<input id="watch-search" aria-label="جستجوی مشتری یا کالا" placeholder="جستجوی نام مشتری یا کالا..." value="' + esc(watchQuery) + '" autocomplete="off">' +
       '</div></div><div id="watch-body"></div>';
     root.querySelector('#watch-search').addEventListener('input', function (e) {
       watchQuery = e.target.value;
@@ -314,15 +300,21 @@
   /* Alerts tab in the same visual language as the Sales tab (sd-* classes). Rows still
      navigate through the existing data-watch-id / data-sales handlers. */
   function alertDeskHtml(shown, sets, filter) {
-    var tabs = '<div class="sd-tabs" id="watch-filters" role="group" aria-label="فیلتر هشدارها">' +
+    var follow = filter === 'followup';
+    var tabs = follow ? '' : '<div class="sd-tabs" id="watch-filters" role="group" aria-label="فیلتر هشدارها">' +
       WATCH_FILTERS.map(function (f) {
         return '<button type="button" data-watch-filter="' + f.id + '" aria-pressed="' + (filter === f.id) + '">' +
           esc(f.label) + ' ' + enToFaDigits(sets[f.id].length) + '</button>';
       }).join('') + '</div>';
-    var lead = '<div class="sd-lead"><strong>هشدارهای زودهنگام</strong><div>' +
+    var lead = '<div class="sd-lead"><strong>' + (follow ? 'پیگیری‌های باز' : 'هشدارهای زودهنگام') + '</strong><div>' +
       esc(WATCH_FILTER_HINTS[filter] || WATCH_FILTER_HINTS.all) + '</div></div>';
     var groups = Object.create(null), order = [];
     shown.slice().sort(function (a, b) {
+      if (follow) {
+        const when = o => SalesDesk.day(o.suppression?.followUpDate) ?? Infinity;
+        const delta = when(a) - when(b);
+        if (delta) return delta;
+      }
       var cmp = customerNameById(a.customerId).localeCompare(customerNameById(b.customerId), 'fa');
       return cmp || String(a.id || '').localeCompare(String(b.id || ''));
     }).forEach(function (o) {
@@ -335,6 +327,17 @@
       var items = g.items.map(function (o) {
         var prod = productNameForOccurrence(o) || categoryLabel(o.watchCategory);
         var sentence = humanSentence(o);
+        if (follow) {
+          const status = followUpStatusBadge(o);
+          const date = o.suppression?.followUpDate;
+          return '<div class="sd-job"><strong>' + esc(prod) + '</strong>' +
+            '<span class="followup-status-badge ' + status.cls + '">' + esc(status.label) + '</span>' +
+            (SalesDesk.day(date) == null ? '' : '<small>' + esc(faDate(date)) + '</small>') +
+            (o.reason?.comment ? '<p>' + esc(o.reason.comment) + '</p>' : '') +
+            (sentence ? '<p>' + esc(sentence) + '</p>' : '') +
+            '<footer><button type="button" data-sales="finish" data-ref="' + esc(o.id) + '">ثبت نتیجه</button>' +
+            '<button type="button" data-watch-customer="' + esc(o.customerId) + '">پرونده مشتری</button></footer></div>';
+        }
         var reviewed = !!o.reason;
         return '<div class="sd-job">' +
           '<strong>' + esc(prod) + '</strong>' +
@@ -344,17 +347,17 @@
           '<button type="button" data-sales="reason" data-ref="' + esc(o.id) + '">ثبت پاسخ</button></footer>' +
         '</div>';
       }).join('');
-      return '<article class="sd-card"><header><a href="#/customer?id=' + encodeURIComponent(g.cid) + '">' +
-        esc(g.name) + ' ‹</a><small>' + enToFaDigits(g.items.length) + ' مورد</small></header>' + items + '</article>';
+      return '<article class="sd-card" data-seller="' + esc(g.cid) + '"><header><a href="#/customer?id=' + encodeURIComponent(g.cid) + '">' +
+        esc(g.name) + '&nbsp;‹</a><small>' + enToFaDigits(g.items.length) + ' مورد</small></header>' + items + '</article>';
     }).join('');
-    var emptyText = {
+    var emptyText = watchQuery.trim() ? 'نتیجه‌ای برای این جست‌وجو پیدا نشد' : {
+      followup:'پیگیری باز نداری',
       all: 'هشدار فعالی نیست',
       attention: 'هشدار با شدت زیاد وجود ندارد',
       unvisited: 'همه مشتریان ویزیت شده‌اند',
       check_due: 'چک سررسیدگذشته یا نزدیک سررسید وجود ندارد'
     }[filter] || 'موردی با این فیلتر پیدا نشد';
     var body = shown.length ? cards : '<p class="sd-script">' + esc(emptyText) + '</p>';
-    var flag = '';
     return '<div class="sd-board">' + lead + tabs +
       '<div class="lp-count sd-count">' + enToFaDigits(shown.length) + ' مورد</div>' + body + '</div>';
   }
@@ -366,7 +369,6 @@
       try { occs = getActiveWatchOccurrences() || []; } catch (e) { occs = []; }
     }
     var sets = buildFilterSets(occs);
-    var isFollowUp = watchFilter === 'followup';
     var q = normalizePersianSearchText(watchQuery);
     var shown = (watchFilter==='sales'?[]:(sets[watchFilter] || sets.all)).filter(function (o) {
       if (!q) return true;
@@ -374,84 +376,20 @@
         normalizePersianSearchText(productNameForOccurrence(o)).indexOf(q) >= 0;
     });
 
-    var groups = Object.create(null), order = [];
-    shown.slice().sort(function (a, b) {
-      var an = customerNameById(a.customerId), bn = customerNameById(b.customerId);
-      if(isFollowUp){
-        const when=o=>SalesDesk.day(o.suppression?.followUpDate)??Infinity;
-        const delta=when(a)-when(b);if(delta)return delta;
-      }
-      var cmp = an.localeCompare(bn, 'fa');
-      return cmp || String(a.id || '').localeCompare(String(b.id || ''));
-    }).forEach(function (o) {
-      var key = String(o.customerId || '');
-      if (!groups[key]) { groups[key] = { cid: o.customerId, name: customerNameById(o.customerId), items: [] }; order.push(key); }
-      groups[key].items.push(o);
-    });
-
-    var html = order.map(function (key) {
-      var g = groups[key];
-      var rows = g.items.map(function (o) {
-        var prodName = productNameForOccurrence(o);
-        var catLabel = categoryLabel(o.watchCategory);
-        var sentence = humanSentence(o);
-        var reviewed = !!o.reason;
-        var target = isFollowUp
-          ? ' data-watch-customer="' + esc(o.customerId) + '"'
-          : ' data-watch-id="' + esc(o.id) + '"';
-        // An open follow-up is judged by its date; an active alert by its severity.
-        var metaSpan;
-        if (isFollowUp) {
-          var st = followUpStatusBadge(o);
-          metaSpan = '<span class="followup-status-badge ' + st.cls + '">' + esc(st.label) + '</span>';
-        } else {
-          metaSpan =
-            '<span class="watch-severity-badge watch-severity-' + esc(o.level || 'low') + '">' + esc(levelLabel(o.level)) + '</span>' +
-            (reviewed ? '<span class="watch-reviewed-badge is-reviewed">علت ثبت شده</span>' : '');
-        }
-        return '<div class="watch-list-row tx-row"' + target + ' role="link" tabindex="0">' +
-          '<div class="watch-list-main">' +
-            '<div class="watch-list-title tx-row-title">' + esc(prodName || catLabel) + '</div>' +
-            (sentence ? '<div class="watch-list-text">' + esc(sentence) + '</div>' : '') +
-          '</div>' +
-          '<div class="watch-list-meta">' + metaSpan + '</div>' +
-        '</div>';
-      }).join('');
-      return '<section class="watch-customer-group">' +
-        '<div class="watch-customer-head"><span class="watch-customer-name">' + esc(g.name) + '</span><span class="watch-customer-count">' + enToFaDigits(g.items.length) + ' مورد</span></div>' +
-        '<div class="watch-customer-items">' + rows + '</div>' +
-      '</section>';
-    }).join('');
-
-    if (!shown.length) {
-      var emptyText;
-      if (watchFilter === 'all') emptyText = 'هشدار فعالی نیست';
-      else if (watchFilter === 'followup') emptyText = 'پیگیری‌های بازی وجود ندارد';
-      else if (watchFilter === 'attention') emptyText = 'هشدار با شدت زیاد وجود ندارد';
-      else if (watchFilter === 'unvisited') emptyText = 'همه مشتریان ویزیت شده‌اند';
-      else if (watchFilter === 'check_due') emptyText = 'چک سررسیدگذشته یا نزدیک سررسید وجود ندارد';
-      else emptyText = 'موردی با این فیلتر پیدا نشد';
-      html = '<div class="empty watch-empty">' + emptyText + '</div>';
-    }
-
-    var prevBar = root.querySelector('#watch-filters');
-    var prevScroll = prevBar ? prevBar.scrollLeft : 0;
-
+    const previous = root.querySelector('.sd-tabs');
+    const scroll = previous?.scrollLeft || 0;
     ensureWatchSkeleton(root);
-    var body = root.querySelector('#watch-body');
-    var followN = sets.followup.length;
-    body.innerHTML = modes(sets)+(watchFilter==='sales'?salesHtml(q,sets):(isFollowUp?
-      '<div class="watch-page-head"><div><h2 class="section-title">هشدارهای زودهنگام</h2><div class="watch-page-hint">' + esc(WATCH_FILTER_HINTS[watchFilter] || WATCH_FILTER_HINTS.all) + '</div></div></div>' +
-      (isFollowUp?'':filtersHtml(sets)) +
-      '<div class="lp-summary-row"><div class="lp-summary"><span class="lp-count">' + enToFaDigits(shown.length) + ' مورد</span>' +
-        (followN&&!isFollowUp ? '<button type="button" class="lp-flag" data-watch-filter="followup">' + enToFaDigits(followN) + ' پیگیری باز</button>' : '') +
-      '</div></div>' +
-      html:alertDeskHtml(shown,sets,watchFilter)));
-
-    var bar = root.querySelector('#watch-filters');
-    if (bar) {
-      if (prevScroll) bar.scrollLeft = prevScroll;
-
+    const body = root.querySelector('#watch-body');
+    body.innerHTML = modes(sets) + (watchFilter === 'sales'
+      ? salesHtml(q) : alertDeskHtml(shown,sets,watchFilter));
+    const tabs = body.querySelector('.sd-tabs');
+    if (tabs) {
+      tabs.scrollLeft = scroll;
+      const active = tabs.querySelector('[aria-pressed=true]');
+      if (active) {
+        const a = active.getBoundingClientRect(), r = tabs.getBoundingClientRect();
+        if (a.left < r.left || a.right > r.right) tabs.scrollLeft += (a.left+a.right-r.left-r.right)/2;
+      }
     }
 
     function go(el) {

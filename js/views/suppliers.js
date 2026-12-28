@@ -47,7 +47,7 @@
     const sumEl = document.getElementById('supplier-summary');
     if (sumEl) {
       const owed = rows.reduce((t, x) => t + Math.max(0, x.t.balance), 0);
-      sumEl.innerHTML = `<span class="lp-count">${enToFaDigits(String(rows.length))} تامین‌کننده<span class="lp-sep" aria-hidden="true">·</span>${toman(owed)} ت بدهی</span>`;
+      sumEl.innerHTML = `<span class="lp-count">${enToFaDigits(String(rows.length))} تأمین‌کننده<br>${toman(owed)} ت بدهی</span>`;
     }
 
     if (!rows.length) {

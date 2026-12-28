@@ -112,7 +112,7 @@
 
   function renderIdentitySection() {
     return `
-      <div class="field"><label>نام مغازه</label><input id="eval-shop-name" value="${esc(formState.name)}" autocomplete="off"></div>
+      <div class="field"><label for="eval-shop-name">نام مغازه</label><input id="eval-shop-name" value="${esc(formState.name)}" autocomplete="off"></div>
       <div class="eval-location-context card" style="margin-top:10px;margin-bottom:14px;">
         <div class="eval-location-context-main">
           <span class="eval-location-pin" aria-hidden="true">${(typeof AppIcons !== 'undefined' && AppIcons.render) ? AppIcons.render('mapPin', { size: 18 }) : ''}</span>
@@ -311,9 +311,8 @@
   function drawEvaluation(root) {
     root.innerHTML = `
       <div class="btn-row" style="margin-bottom:10px;">
-        <a class="btn secondary small" href="#/prospects">← لیست</a>
+        <a class="btn secondary small" href="#/prospects">بازگشت به مغازه‌ها</a>
       </div>
-      <h2 class="section-title">ارزیابی مغازه</h2>
       ${stepBodyHtml()}
     `;
 

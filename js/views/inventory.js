@@ -174,7 +174,7 @@
         : '') +
       '</div>' +
       '<h3 class="sub-title">موجودی کالاها</h3>' +
-      '<div class="empty" style="padding:0 0 8px;text-align:right;font-size:.78rem;">برای اصلاح موجودی روی هر کالا بزنید (همان فرم فعلی ورود/خروج/ویرایش).</div>' +
+      '<p class="tx-hint">برای ثبت ورود یا خروج، کالا را انتخاب کن.</p>' +
       '<div class="tx-list inventory-list">' + stockList + '</div>' +
       '<h3 class="sub-title">گردش اخیر انبار</h3>' +
       '<div class="tx-list inventory-log-list">' + logHtml + '</div>';

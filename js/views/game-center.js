@@ -62,7 +62,7 @@
                 faNum(c) + ' <span class="gc-slash">/</span> ' + faNum(t) +
               '</span>' +
             '</div>' +
-            '<div class="gc-track" role="progressbar" aria-valuenow="' + Math.round(pct) + '" aria-valuemin="0" aria-valuemax="100">' +
+            '<div class="gc-track" role="progressbar" aria-label="' + esc(missionTitleFa(item)) + '" aria-valuenow="' + Math.round(pct) + '" aria-valuemin="0" aria-valuemax="100">' +
               '<div class="gc-track-fill" style="width:' + pct + '%"></div>' +
             '</div>' +
           '</div>' +
@@ -89,7 +89,7 @@
           (hasTarget
             ? '<div class="gc-monthly-pct" dir="ltr">' + faNum(Math.round(pct)) + '<span class="gc-pct-sign">٪</span></div>'
             : '<div class="gc-monthly-pct gc-muted-strong">—</div>') +
-          '<div class="gc-track gc-track-lg" role="progressbar" aria-valuenow="' + Math.round(pct) + '" aria-valuemin="0" aria-valuemax="100">' +
+          '<div class="gc-track gc-track-lg" role="progressbar" aria-label="پیشرفت هدف فروش ماهانه" aria-valuenow="' + Math.round(pct) + '" aria-valuemin="0" aria-valuemax="100">' +
             '<div class="gc-track-fill" style="width:' + (hasTarget ? pct : 0) + '%"></div>' +
           '</div>' +
           '<div class="gc-monthly-amounts" dir="ltr">' +
@@ -266,7 +266,6 @@
 
         root.innerHTML =
           '<div class="gc-page">' +
-            /* Use div, NOT <header>: global app.css styles ALL header tags as navy app bar */
             '<div class="gc-header">' +
               '<div class="gc-title-row">' +
                 '<h1 class="gc-title">مرکز انگیزه فروش</h1>' +

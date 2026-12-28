@@ -7,7 +7,7 @@
    no modal/sheet, no scroll-lock, no financial calculation.
 
    Approved information architecture (5 groups, 10 destinations):
-     1. عملیات میدانی       (3): هشدارهای زودهنگام، ویزیت مشتریان، ارزیابی مغازه‌ها
+     1. عملیات میدانی       (3): فروش و پیگیری، ویزیت مشتریان، ارزیابی مغازه‌ها
      2. عملکرد فروش          (1): مرکز بازی فروش
      3. عملکرد مالی          (2): پرداخت‌ها، چک‌ها
      4. مدیریت و پشتیبانی    (3): انبار، اجناس، تأمین‌کنندگان
@@ -25,7 +25,7 @@
     {
       title: 'عملیات میدانی',
       items: [
-        { label: 'هشدارهای زودهنگام', href: '#/watches',   iconKey: 'checklist' },
+        { label: 'فروش و پیگیری', href: '#/watches',   iconKey: 'checklist' },
         { label: 'ویزیت مشتریان',    href: '#/visits',    iconKey: 'visit' },
         { label: 'ارزیابی مغازه‌ها',  href: '#/prospects', iconKey: 'buildingStorefront' },
       ],
@@ -59,11 +59,7 @@
     },
   ];
 
-  // Canonical project chevron — same inline SVG used in js/nav.js
-  // (fillMoreSheetList → .more-sheet-item-chevron) and, as a mask-image,
-  // in css/app.css (a.ledger-row:not(.action-row)::after). Path
-  // "m15 18-6-6 6-6" draws a "<" shape (tip pointing to the left edge),
-  // which is the correct forward direction in this RTL layout.
+  // In RTL, the forward chevron points left.
   const CHEVRON_SVG =
     '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       '<path d="m15 18-6-6 6-6"/>' +
