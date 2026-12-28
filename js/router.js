@@ -243,11 +243,8 @@
       if(!(global.__sheetSaveInFlight > 0)){
         try { if(typeof global.closeModal === 'function') global.closeModal(); } catch(_e) {}
         try {
-          var externalSheetIds = ['more-overlay', 'shamsi-sheet-root'];
-          for(var esi=0; esi<externalSheetIds.length; esi++){
-            var externalSheet = document.getElementById(externalSheetIds[esi]);
-            if(externalSheet && typeof externalSheet.__closeFn === 'function') externalSheet.__closeFn();
-          }
+          var externalSheet = document.getElementById('shamsi-sheet-root');
+          if (externalSheet && typeof externalSheet.__closeFn === 'function') externalSheet.__closeFn();
         } catch(_e2) {}
       }
 

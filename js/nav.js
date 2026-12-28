@@ -98,35 +98,6 @@ function ensureBottomNavDOM(){
     bar.setAttribute('aria-label', 'ناوبری اصلی');
     document.body.appendChild(bar);
   }
-  if(!document.getElementById('more-sheet-root')){
-    const root = document.createElement('div');
-    root.id = 'more-sheet-root';
-    root.innerHTML = `
-      <div class="more-overlay" id="more-overlay" hidden></div>
-      <div class="more-sheet" id="more-sheet" hidden role="dialog" aria-modal="true" aria-label="منوی بیشتر" tabindex="-1">
-        <div class="more-sheet-handle"></div>
-        <div class="more-sheet-title">بیشتر</div>
-        <div class="more-sheet-list" id="more-sheet-list"></div>
-        <button type="button" class="btn secondary more-sheet-close" id="more-sheet-close">بستن</button>
-      </div>`;
-    document.body.appendChild(root);
-    document.getElementById('more-overlay').addEventListener('click', closeMoreSheet);
-    document.getElementById('more-sheet-close').addEventListener('click', closeMoreSheet);
-    bindMoreSheetDragToDismiss();
-  }
-}
-
-// Native-feel swipe-down-to-dismiss, started from the sheet's drag handle only
-// (keeps list-item taps below untouched). Delegates to the shared gesture
-// helper in js/ui.js (bindSheetDragToDismiss) so the More sheet and every
-// generic openSheet() sheet share one drag algorithm instead of two.
-function bindMoreSheetDragToDismiss(){
-  const sheet = document.getElementById('more-sheet');
-  const handle = sheet && sheet.querySelector('.more-sheet-handle');
-  if(!sheet || !handle) return;
-  if(typeof bindSheetDragToDismiss === 'function'){
-    bindSheetDragToDismiss(sheet, handle, closeMoreSheet);
-  }
 }
 
 function isMoreSectionActive(activeId){
@@ -931,7 +902,6 @@ function renderBottomNav(activeId){
     });
   }
 
-  fillMoreSheetList(activeId);
 
   ensureBottomNavPinned();
   bindBottomNavMinimizeOnScroll();
@@ -952,58 +922,6 @@ function renderBottomNav(activeId){
       positionBnIndicator(current, shouldAnimate);
     });
   });
-}
-
-function fillMoreSheetList(activeId){
-  const list = document.getElementById('more-sheet-list');
-  if(!list) return;
-  const spa = isSpaShell();
-  list.innerHTML = MORE_NAV_ITEMS.map(t => {
-    const isActive = t.id === activeId;
-    let href = t.href;
-    if (spa && t.spaPath) href = '#' + t.spaPath;
-    const ico = navIcon(t.iconKey, isActive);
-    return `<a class="more-sheet-item${isActive ? ' active' : ''}" href="${href}" data-spa-path="${t.spaPath || ''}">
-      <span class="more-sheet-item-ico" aria-hidden="true">${ico}</span>
-      <span class="more-sheet-item-label">${t.label}</span>
-      <svg class="more-sheet-item-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-    </a>`;
-  }).join('');
-  if (spa) {
-    list.querySelectorAll('a[data-spa-path]').forEach(function (a) {
-      const path = a.getAttribute('data-spa-path');
-      if (!path) return;
-      a.addEventListener('click', function (e) {
-        e.preventDefault();
-        closeMoreSheet();
-        if (typeof AppRouter !== 'undefined' && AppRouter.navigate) AppRouter.navigate(path);
-        else location.hash = path;
-      });
-    });
-  }
-}
-
-let _moreSheetHideTimer = null;
-
-
-function closeMoreSheet(){
-  const overlay = document.getElementById('more-overlay');
-  const sheet = document.getElementById('more-sheet');
-  if(overlay){ overlay.classList.remove('show'); }
-  if(sheet){
-    sheet.classList.remove('show');
-    if(sheet.__keyHandler){ document.removeEventListener('keydown', sheet.__keyHandler); sheet.__keyHandler = null; }
-  }
-  document.body.classList.remove('more-open');
-  try{ window.__scrollLock && window.__scrollLock.unlock(); }catch(_e){}
-  if(_moreSheetHideTimer){ clearTimeout(_moreSheetHideTimer); }
-  _moreSheetHideTimer = setTimeout(() => {
-    _moreSheetHideTimer = null;
-    if(overlay) overlay.hidden = true;
-    if(sheet) sheet.hidden = true;
-    if(sheet && sheet.__returnFocus && sheet.__returnFocus.isConnected){ try{ sheet.__returnFocus.focus({preventScroll:true}); }catch(_e){} }
-    if(sheet) sheet.__returnFocus = null;
-  }, 280);
 }
 
 /* True when the hash is a dashboard sub-page, e.g. #/dashboard?section=finance. */
@@ -1324,7 +1242,7 @@ function bindPullToRefresh(){
   let startY = 0, pulling = false, dragging = false, refreshing = false;
 
   function isBlocked(target){
-    return !!(target && target.closest && target.closest('.overlay, .more-sheet, .more-overlay, .shamsi-sheet-overlay, #modalRoot, header, .ds-root'));
+    return !!(target && target.closest && target.closest('.overlay, .shamsi-sheet-overlay, #modalRoot, header, .ds-root'));
   }
 
   window.addEventListener('touchstart', function(e){
