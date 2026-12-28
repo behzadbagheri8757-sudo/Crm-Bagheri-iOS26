@@ -95,7 +95,7 @@ input[placeholder*="جستجو"]:focus{outline:none;border-color:rgba(0,112,210,
 .close-x:active{background:var(--vg-color-surface);}
 .card,
 .gc-panel,
-.prospect-result-card{background:var(--vg-color-surface);border:1px solid var(--vg-color-border);box-shadow:var(--vg-shadow-group);padding:14px;}
+.prospect-result-card{min-width:0;background:var(--vg-color-surface);border:0;box-shadow:var(--vg-shadow-group);padding:16px;overflow-wrap:anywhere;}
 .card.wide{padding:14px;}
 .sheet{box-sizing:border-box;width:min(100%,760px);max-height:calc(100dvh - env(safe-area-inset-top,0px));overflow-y:auto;overscroll-behavior:contain;background:var(--vg-glass-sheen),var(--vg-glass-tint);-webkit-backdrop-filter:var(--vg-glass-blur);backdrop-filter:var(--vg-glass-blur);border-top-left-radius:var(--vg-radius-raised);border-top-right-radius:var(--vg-radius-raised);box-shadow:var(--vg-shadow-overlay);padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));}
 .sheet h3,
@@ -219,10 +219,10 @@ html[data-theme="dark"] .ios-seg.ios-seg::before{
 .ios-seg.ios-seg>.ios-seg-item{
   position:relative;z-index:1;flex:1 0 auto;min-width:0;
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  min-height:34px;margin:0;padding:6px 12px;
+  min-height:44px;margin:0;padding:6px 10px;
   border:0;border-radius:999px;background:transparent;box-shadow:none;
   color:var(--vg-color-text-muted,#667085);
-  font-family:inherit;font-size:13px;font-weight:500;line-height:1.2;white-space:nowrap;text-align:center;
+  font-family:inherit;font-size:.84375rem;font-weight:500;line-height:1.55;white-space:nowrap;text-align:center;
   cursor:pointer;-webkit-tap-highlight-color:transparent;
   transition:color .25s ease;
 }
@@ -237,11 +237,6 @@ html[data-theme="dark"] .ios-seg.ios-seg>.ios-seg-item.ios-on{background:transpa
 .ios-seg.ios-seg>.ios-seg-item{flex:1 0 auto;}
 .ios-seg.ios-seg.rp-seg-sm>.ios-seg-item{font-size:12px;padding-inline:8px;}
 .ios-seg.ios-seg.gc-seg>.ios-seg-item{min-width:72px;}
-.ios-seg.ios-seg>.ios-seg-item .bp-watch-chip-count{flex:none;}
-
-/* کپسول‌های وضعیت بدون شمارنده شبیه گذشته، ولی یکدست */
-.ios-seg.ios-seg.bp-watch-filters>.ios-seg-item{gap:6px;}
-
 /* ---- stage 2: text prompt dialog (replaces window.prompt) ---- */
 .ask-text-input{width:100%;box-sizing:border-box;margin:12px 0 4px;padding:11px 12px;border:0;border-radius:12px;background:var(--vg-color-surface-soft, #F2F2F7);color:var(--vg-color-text);font-size:17px;font-family:inherit;}
 .ask-text-input:focus{outline:2px solid var(--vg-color-primary);outline-offset:0;}

@@ -33,27 +33,18 @@ html[data-theme="dark"] input,
 html[data-theme="dark"] textarea,
 html[data-theme="dark"] select,
 html[data-theme="dark"] button{color-scheme:dark;}
-html[data-theme="dark"] header{border-bottom-color:var(--vg-color-border);color:var(--vg-color-text);}
-html[data-theme="dark"] header h1{color:var(--vg-color-text);}
-html[data-theme="dark"] header .header-date{color:var(--vg-color-text-muted);}
+html[data-theme="dark"] body>header{border-bottom-color:var(--vg-color-border);color:var(--vg-color-text);}
+html[data-theme="dark"] body>header h1{color:var(--vg-color-text);}
+html[data-theme="dark"] body>header .header-date{color:var(--vg-color-text-muted);}
 html[data-theme="dark"] .bn-indicator.is-lifted,
 html[data-theme="dark"] .bn-indicator.is-traveling,
 html[data-theme="dark"] .bn-indicator.is-settling{box-shadow:0 4px 10px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.11);}
-html[data-theme="dark"] .more-overlay{background:rgba(0,0,0,.58);}
-html[data-theme="dark"] .more-sheet{background:var(--vg-glass-tint);color:var(--vg-color-text);border-color:var(--vg-glass-border);}
-html[data-theme="dark"] .more-sheet-item{background:var(--vg-color-surface);color:var(--vg-color-text);border-color:var(--vg-color-border);}
 html.theme-transition,
 html.theme-transition *{transition:background-color 180ms ease,
              color 180ms ease,
              border-color 180ms ease,
              box-shadow 180ms ease !important;}
 html[data-theme="dark"] .sheet-handle{background:rgba(255,255,255,.16);}
-html[data-theme="dark"] .more-sheet-handle{background:rgba(255,255,255,.16);}
-html[data-theme="dark"] .more-sheet-title{color:var(--vg-color-text);}
-html[data-theme="dark"] .more-sheet-item.active{background:var(--vg-color-primary-soft);border-color:var(--vg-color-primary);color:var(--vg-color-primary);}
-html[data-theme="dark"] .more-sheet-item-ico{background:rgba(90,169,240,.14);color:var(--vg-color-icon);}
-html[data-theme="dark"] .more-sheet-item.active .more-sheet-item-ico{background:rgba(90,169,240,.20);}
-html[data-theme="dark"] .more-sheet-item-chevron{color:var(--vg-color-text-muted);}
 html[data-theme="dark"] .card,
 html[data-theme="dark"] .dash-health-row,
 
