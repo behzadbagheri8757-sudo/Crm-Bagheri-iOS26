@@ -1,8 +1,8 @@
-/* Bagheri 190.0 RC1. Regenerate the asset inventory with node tools/shell.cjs. */
+/* Bagheri app shell. Keep this revision in sync with Settings. */
 const SCOPE=self.registration.scope;
 const PREFIX='bagheri:'+encodeURIComponent(SCOPE)+':';
 // BEGIN ASSETS
-const REVISION="190.2-picker-refine";
+const REVISION="190.2-ui.1";
 const PRECACHE_URLS=[
   "css/00-chrome.css",
   "css/10-disclosure.css",
