@@ -125,8 +125,12 @@
       S.sizeBtn.setAttribute('aria-label', exp ? 'کوچک‌تر کردن پنجره' : 'بزرگ‌تر کردن پنجره');
     }
     setOffset(geometry()[name], animate);
+    // stacked: بخش زیر لبهٔ صفحه با padding جبران می‌شود تا آخرین ردیف هم اسکرول شود
+    S.bodyEl.style.paddingBottom = isStacked() ? (geometry()[name] + S.actionsEl.offsetHeight + 24) + 'px' : '';
     if (S.cfg && typeof S.cfg.onChange === 'function') S.cfg.onChange(name);
   }
+
+  function isStacked() { return !!(S.cfg && S.cfg.stacked); }
 
   function toggleDetent() {
     if (S.state !== 'open') return;
@@ -136,6 +140,8 @@
   function applyCompactSize() {
     var vh = global.innerHeight || document.documentElement.clientHeight || 1;
     var cap = Math.floor(vh * COMPACT_CAP);
+    S.actionsEl.style.display = isStacked() && !S.actionsEl.innerHTML ? 'none' : '';
+    if (isStacked()) { S.compactPx = Math.round(vh * 0.4); return; }
     S.head.style.maxHeight = '';
     S.head.style.overflow = '';
     var prevP = S.root.style.getPropertyValue('--ds-p') || '0';
@@ -148,7 +154,6 @@
       natural = cap;
     }
     S.root.style.setProperty('--ds-p', prevP);
-    if (S.cfg && Number(S.cfg.compactRatio) > 0) natural = Math.floor(vh * Math.min(.85, Math.max(.35, Number(S.cfg.compactRatio))));
     S.compactPx = natural;
     document.body.style.setProperty('--ds-foot-h', ac + 'px');
   }
@@ -179,6 +184,7 @@
     }
     if (S.drag) return;
     var target = e.target;
+    if (isStacked() && (S.bodyEl.contains(target) || target.closest('input,button'))) return;
     S.drag = {
       id: e.pointerId,
       startX: e.clientX, startY: e.clientY,
@@ -241,6 +247,7 @@
       var y = d.startOff + dy;
       if (y < g.expanded) y = g.expanded + (y - g.expanded) * 0.2;
       if (y > g.closed) y = g.closed;
+      if (isStacked() && y > g.compact) y = g.compact;
       setOffset(y, false);
       revealBody(y);
     }
@@ -257,6 +264,7 @@
       if (d.vel > FLICK_VELOCITY) target = d.from === 'expanded' ? 'compact' : 'closed';
       else if (d.vel < -FLICK_VELOCITY) target = 'expanded';
       else target = nearest(S.offset, geometry());
+      if (target === 'closed' && isStacked()) target = 'compact';
       if (target === 'closed') close('drag');
       else setDetent(target, true);
       return;
@@ -294,7 +302,7 @@
   var ROW_SELECTOR = '[data-open-customer],[data-attention-cid]';
 
   function onOutsidePointer(e) {
-    if (S.state !== 'open') return;
+    if (S.state !== 'open' || isStacked()) return;
     var t = e.target;
     if (!t || !t.nodeType) return;
     if (S.root.contains(t)) return;
@@ -351,6 +359,7 @@
 
     root.addEventListener('click', function (e) {
       if (S.state !== 'open') return;
+      if (isStacked() && e.target.classList.contains('ds-scrim')) { close('scrim'); return; }
       var btn = e.target.closest && e.target.closest('[data-ds-action]');
       if (!btn || !S.cfg || typeof S.cfg.onAction !== 'function') return;
       e.preventDefault();
@@ -447,7 +456,7 @@
   function open(cfg) {
     cfg = cfg || {};
     build();
-    if (modalVisible() && !cfg.allowOverModal) { if (typeof cfg.onClose === 'function') { try { cfg.onClose('blocked'); } catch (_) {} } return; }
+    if (!cfg.stacked && modalVisible()) { if (typeof cfg.onClose === 'function') { try { cfg.onClose('blocked'); } catch (_) {} } return; }
     if (S.state === 'open') { replaceContent(cfg); return; }
     if (S.state === 'closing') {
       // شیت قبلی هنوز می‌رود: این درخواست را نگه دار تا کاملاً بسته شود (بدون پرش و بدون محتوای نیمه‌کاره)
@@ -465,7 +474,7 @@
     clearTimeout(S.backTimer);
     S.state = 'open';
     S.cfg = cfg;
-    S.root.classList.toggle('ds-invoice-picker', !!cfg.rootClass && cfg.rootClass === 'ds-invoice-picker');
+    S.root.classList.toggle('ds-stacked', !!cfg.stacked);
     fill(cfg);
     if (!S.prevFocus) S.prevFocus = document.activeElement;
     applyCompactSize();
@@ -547,9 +556,8 @@
     sync();
     var next = S.pending;
     S.pending = null;
-    S.root.classList.remove('ds-invoice-picker');
     if (next) {
-      if (modalVisible() && !next.allowOverModal) { if (typeof next.onClose === 'function') { try { next.onClose('blocked'); } catch (_) {} } }
+      if (!next.stacked && modalVisible()) { if (typeof next.onClose === 'function') { try { next.onClose('blocked'); } catch (_) {} } }
       else show(next);
     }
   }

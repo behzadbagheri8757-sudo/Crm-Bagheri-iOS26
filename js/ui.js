@@ -1408,6 +1408,7 @@ function openSheet(html, opts){
   const escapeHandler = function(e){
     if(!overlay.classList.contains('show')) return;
     if(document.querySelector('#modalRoot .confirm-overlay')) return;
+    if(window.DetentSheet && DetentSheet.isOpen()) return; // لایهٔ بالایی مالک کیبورد است
     if(e.key === 'Escape'){
       e.preventDefault();
       Promise.resolve(window.__requestAppExit('escape')).then(function(ok){ if(ok) closeModal(); });

@@ -1411,6 +1411,16 @@ function _relationshipInvoiceReturnState(inv, retMap){
 }
 
 function _relationshipPurchaseDays(invs, ctx, cid){
+  if (typeof SalesDeskCore !== 'undefined' && SalesDeskCore && typeof SalesDeskCore.evidence === 'function') {
+    const evidence = SalesDeskCore.evidence({ invoices: invs || [], payments: customerPayments(cid, ctx) || [] }, cid, analysisToday(ctx));
+    const counts = { fullyReturnedInvoices: 0, partiallyReturnedInvoices: 0, uncertainReturnInvoices: 0, unlinkedProductReturns: evidence.unlinkedReturns.length };
+    evidence.invoices.forEach(function (r) {
+      if (r.returnState === 'full') counts.fullyReturnedInvoices++;
+      else if (r.returnState === 'partial') counts.partiallyReturnedInvoices++;
+      else if (r.returnState === 'uncertain') counts.uncertainReturnInvoices++;
+    });
+    return { days: evidence.days.slice(), counts: counts };
+  }
   const invIds = Object.create(null);
   (invs || []).forEach(function(inv){ if(inv && inv.id) invIds[inv.id] = true; });
   const ret = _relationshipReturnIndex(cid, invIds, ctx);
@@ -1450,9 +1460,11 @@ function customerProductPurchaseHistory(cid, ctx, skipMemo){
   var invs = (ctx.customerInvoices(cid) || []).slice();
   var invIds = Object.create(null);
   invs.forEach(function(inv){ if(inv && inv.id) invIds[inv.id] = true; });
-  var ret = (typeof _relationshipReturnIndex === 'function')
-    ? _relationshipReturnIndex(cid, invIds, ctx)
-    : { byInv: Object.create(null) };
+  var purchaseEvidence = (typeof SalesDeskCore !== 'undefined' && SalesDeskCore && typeof SalesDeskCore.evidence === 'function')
+    ? SalesDeskCore.evidence({ invoices: invs, payments: customerPayments(cid, ctx) || [] }, cid, analysisToday(ctx)) : null;
+  var evidenceByInvoice = Object.create(null);
+  if (purchaseEvidence) purchaseEvidence.invoices.forEach(function (r) { evidenceByInvoice[r.invoiceId] = r; });
+  var ret = (typeof _relationshipReturnIndex === 'function') ? _relationshipReturnIndex(cid, invIds, ctx) : { byInv: Object.create(null) };
   var byProduct = Object.create(null);
   invs.forEach(function(inv){
     if(!inv || !inv.id || !(Number(inv.total) > 0) || !Array.isArray(inv.items)) return;
@@ -1470,7 +1482,8 @@ function customerProductPurchaseHistory(cid, ctx, skipMemo){
     });
     Object.keys(soldByProduct).forEach(function(pid){
       var sold = soldByProduct[pid];
-      var returned = Number((ret.byInv[inv.id] || {})[pid]) || 0;
+      var evidenceLine = evidenceByInvoice[inv.id] && evidenceByInvoice[inv.id].lines.find(function (l) { return String(l.productId) === pid; });
+      var returned = evidenceLine ? (evidenceLine.netQty === null ? 0 : Math.max(0, sold - evidenceLine.netQty)) : (Number((ret.byInv[inv.id] || {})[pid]) || 0);
       var rows = inv.items.filter(function(it){ return it && String(it.productId) === pid; });
       var ambiguous = false;
       if(returned > 0 && typeof _isRaisinPilafItem === 'function' && typeof _raisinPilafProductIds === 'function'){
@@ -1481,7 +1494,8 @@ function customerProductPurchaseHistory(cid, ctx, skipMemo){
           ambiguous = hasWeighted && hasLegacy;
         }
       }
-      if(!ambiguous && returned >= sold - 1e-9) return;
+      if(!ambiguous && evidenceLine && evidenceLine.netQty === 0) return;
+      if(!ambiguous && !evidenceLine && returned >= sold - 1e-9) return;
       var entry = byProduct[pid] || (byProduct[pid] = {
         productId: pid, name: nameByProduct[pid] || '—', invoiceCount: 0,
         purchaseDays: Object.create(null), lastDate: null, lastInvoiceNumber: null

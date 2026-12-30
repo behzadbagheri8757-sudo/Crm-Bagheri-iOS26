@@ -79,39 +79,27 @@ function analysisISODaysAgo(n, ctx) {
 
    Item 8 — invoice order: date, then invoice number (string order, identical to calc.js), then id. */
 function isValidPurchaseInvoice(inv, asOfISO) {
-  if (!inv) return false;
-  var day = String(inv.date || '').slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
-  if (asOfISO && day > String(asOfISO).slice(0, 10)) return false;
-  if (!((Number(inv.total) || 0) > 0)) return false;
-  var items = inv.items || [];
-  for (var i = 0; i < items.length; i++) {
-    if (items[i] && (Number(items[i].qty) || 0) > 0) return true;
+  if (typeof SalesDeskCore === 'undefined' || !SalesDeskCore || typeof SalesDeskCore.rejection !== 'function') {
+    throw new Error('SalesDeskCore must be loaded before computation-bank.js (isValidPurchaseInvoice).');
   }
-  return false;
+  return SalesDeskCore.rejection(inv, asOfISO) === null;
 }
 function purchaseDayOf(inv) { return String((inv && inv.date) || '').slice(0, 10); }
 
-/* v118 (step 5) — the purchase invoices of one customer, in the shared order: valid under the predicate and
-   not fully returned (calc.js _relationshipReturnIndex + _relationshipInvoiceReturnState). If the return index
-   is not available (no context payments), only the predicate applies and the caller is told via the
-   error hook (the fail-open path never breaks the signal). */
+/* Adapter over SalesDeskCore (PURCHASE_EVIDENCE.md): no purchase rule lives here. Rows of the returned
+   invoices are already net of linked returns. */
+function purchaseEvidenceFor(cid, ctx) {
+  var produce = function () {
+    var source = {
+      invoices: typeof customerInvoices === 'function' ? customerInvoices(cid, ctx) : [],
+      payments: ctx && typeof ctx.customerPayments === 'function' ? ctx.customerPayments(cid) : []
+    };
+    return SalesDeskCore.evidence(source, cid, analysisToday(ctx));
+  };
+  return ctx && typeof ctx.memo === 'function' ? ctx.memo('purchaseEvidence', cid, produce) : produce();
+}
 function purchaseInvoicesFor(cid, ctx) {
-  if (typeof customerInvoices !== 'function') return [];
-  var asOf = analysisToday(ctx);
-  var valid = customerInvoices(cid, ctx).filter(function (inv) { return isValidPurchaseInvoice(inv, asOf); });
-  var idx = null;
-  if (valid.length && typeof _relationshipReturnIndex === 'function' && ctx && typeof ctx.customerPayments === 'function') {
-    var ids = Object.create(null);
-    for (var i = 0; i < valid.length; i++) { if (valid[i].id) ids[valid[i].id] = true; }
-    try { idx = _relationshipReturnIndex(cid, ids, ctx); } catch (eIdx) { idx = null; }
-  }
-  var out = valid.filter(function (inv) {
-    if (!idx || !inv.id) return true;
-    return (typeof _relationshipInvoiceReturnState !== 'function') ||
-      _relationshipInvoiceReturnState(inv, idx.byInv[inv.id]) !== 'full';
-  });
-  return out.slice().sort(invoiceOrderCmp);
+  return purchaseEvidenceFor(cid, ctx).purchases.slice().sort(invoiceOrderCmp);
 }
 
 /* v118 (step 4) — calendar day on the DEVICE clock (same definition as todayISO), for a Date or an ISO
