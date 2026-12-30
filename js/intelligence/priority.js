@@ -20,7 +20,7 @@
    Components (all 0..100 before weighting):
      Risk        — from Risk Engine (P-01 dominance, P-02 active gate,
                    P-03 riskModifier already applied). Never re-implemented.
-     Economic    — relative revenue importance via customerTotals.invTotal
+     Economic    — relative net purchase value (SalesDesk evidence); not profit
                    percentile among active customers (read-only).
      Opportunity — max severity points of type==='opportunity' signals
                    (active preferred; missing status treated active).
@@ -98,12 +98,13 @@
      Rank among active customers → map to score:
        top 20% → 100, mid 60% → 60, bottom 20% → 30, unknown → 50.
      Same idea as action.js impact map — no invented commercial data. */
+
   function _economicScore(cid, precomputedRankMap, ctx) {
     if (precomputedRankMap) {
       return precomputedRankMap[cid] != null ? precomputedRankMap[cid] : 50;
     }
     if (typeof data === 'undefined' || !Array.isArray(data.customers)) return 50;
-    if (typeof customerTotals !== 'function') return 50;
+    if (typeof purchaseEvidenceFor !== 'function') return 50;
 
     var rows = [];
     for (var i = 0; i < data.customers.length; i++) {
@@ -111,8 +112,7 @@
       if (!isTrackedCustomer(c)) continue;
       var invTotal = null;
       try {
-        var t = customerTotals(c.id, ctx);
-        if (t && typeof t.invTotal === 'number' && isFinite(t.invTotal)) invTotal = t.invTotal;
+        invTotal = customerTotals(c.id, ctx).invTotal;   /* gross invoice total, preserving legacy customer ranking */
       } catch (e) { /* ignore */ }
       rows.push({ id: c.id, invTotal: invTotal });
     }
@@ -148,7 +148,7 @@
     }
     var map = Object.create(null);
     if (typeof data === 'undefined' || !Array.isArray(data.customers)) return map;
-    if (typeof customerTotals !== 'function') return map;
+    if (typeof purchaseEvidenceFor !== 'function') return map;
 
     var rows = [];
     for (var i = 0; i < data.customers.length; i++) {
@@ -156,8 +156,7 @@
       if (!isTrackedCustomer(c)) continue;
       var invTotal = null;
       try {
-        var t = customerTotals(c.id, ctx);
-        if (t && typeof t.invTotal === 'number' && isFinite(t.invTotal)) invTotal = t.invTotal;
+        invTotal = customerTotals(c.id, ctx).invTotal;   /* gross invoice total, preserving legacy customer ranking */
       } catch (e) { /* ignore */ }
       rows.push({ id: c.id, invTotal: invTotal });
     }

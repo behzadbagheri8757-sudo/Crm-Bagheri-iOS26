@@ -1,6 +1,7 @@
 // Local, deterministic sales queue. Never creates a Watch, promise or financial record.
 (function(g){
  'use strict';
+ if(!g.SalesDeskCore&&typeof require==='function'){require('./sales_core.js');g.SalesDeskCore=globalThis.SalesDeskCore}
  const day=v=>{
    if(typeof v!=='string'||!/^\d{4}-\d\d-\d\d$/.test(v))return null;
    const t=Date.parse(v+'T00:00:00Z');
@@ -78,11 +79,9 @@
    for(const c of db.customers||[]){
      if(!c||!c.id||c.oneOff||c.active===false)continue;
      const id=c.id;
-     const orders=bills(id).filter(i=>day(i.date)!=null&&i.date<=iso&&Number.isFinite(+i.total)&&+i.total>0&&!i.voided&&!i.cancelled&&!['cancelled','void','draft'].includes(i.status));
+     const issued=bills(id).filter(i=>[null,'no_items'].includes(g.SalesDeskCore.rejection(i,iso)));
      const returns=pay(id).filter(p=>p.method==='return'&&day(p.date)!=null&&p.date<=iso);
-     const refunded=new Map();
-     for(const r of returns)if(r.invoiceId)refunded.set(r.invoiceId,(refunded.get(r.invoiceId)||0)+Number(r.amount));
-     const sales=orders.filter(i=>!(i.id&&refunded.get(i.id)>=Number(i.total))).sort((a,b)=>a.date.localeCompare(b.date));
+     const sales=g.SalesDeskCore.evidence({invoices:bills(id),payments:returns},id,iso).purchases.slice().sort((a,b)=>a.date.localeCompare(b.date));
      const dates=sales.map(i=>day(i.date)),last=dates.at(-1),cad=forecast(dates,now);
      const visits=(c.visits||[]).filter(v=>v&&day(v.date)!=null&&v.date<=iso).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
      const v=visits.at(-1),vd=v?day(v.date):null;
@@ -94,7 +93,7 @@
      for(const p of deliveries(id).filter(pending))job(p.deliveryDate,'delivery','هماهنگی تحویل', (p.items||[]).map(x=>x.name).filter(Boolean).join('، ')||p.note);
      const locks=held(id).concat(env.acks?.(id)||[]);
      // A recorded order not yet matched to a bill deserves verification, never an automatic invoice.
-     if(v?.ordered&&now-vd<=14&&!orders.some(i=>i.visitId===v.id||day(i.date)>=vd)&&
+     if(v?.ordered&&now-vd<=14&&!issued.some(i=>i.visitId===v.id||day(i.date)>=vd)&&
         !deliveries(id).some(p=>pending(p)||p.status==='done'&&p.date>=v.date))
        job(v.date,'verify','بررسی سفارش بدون فاکتور','در ویزیت سفارش ثبت شده است. پیش از صدور، فاکتور و تحویل احتمالی را بررسی کن.');
      for(const a of locks)if(a.decision==='follow_up_later'&&day(a.followUpDate)!=null&&!jobs.some(j=>j.kind==='follow'&&j.date===a.followUpDate))

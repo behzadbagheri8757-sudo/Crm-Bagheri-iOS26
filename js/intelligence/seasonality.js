@@ -129,9 +129,9 @@
     var minDate = null;
     var maxDate = null;
 
-    for (var i = 0; i < data.invoices.length; i++) {
-      var inv = data.invoices[i];
-      if (!inv || inv.customerId !== customerId) continue;
+    var bought = SalesDeskCore.evidence(data, customerId, (typeof analysisToday === 'function' ? analysisToday(ctx) : (typeof todayISO === 'function' ? todayISO() : new Date().toISOString().slice(0, 10)))).purchases;
+    for (var i = 0; i < bought.length; i++) {
+      var inv = bought[i];
       var mk = _monthKey(inv.date);
       if (!mk) continue;
       var amt = _invoiceAmount(inv, famKey, famOf);

@@ -171,8 +171,9 @@
 
   /* v117: shared analysis reference date (ctx.asOfDate). Fallback only when no context / helper exists. */
   function _aToday(ctx) {
-    if (typeof analysisToday === 'function') return analysisToday(ctx);
-    return (typeof todayISO === 'function') ? todayISO() : localDayOf(new Date());   /* v118 step 5 */
+    if (ctx && typeof analysisToday === 'function') return analysisToday(ctx);
+    if (!ctx && typeof todayISO === 'function') return todayISO();
+    return localDayOf(new Date());   /* v118 step 5 */
   }
   function _aDaysAgo(iso, ctx) {
     if (typeof analysisDaysAgo === 'function') return analysisDaysAgo(iso, ctx);
@@ -375,9 +376,9 @@
     const noOrderVisit = latestNoOrderVisit();
     let laterInvoiceExists = false;
     if (noOrderVisit && typeof data !== 'undefined' && Array.isArray(data.invoices)) {
-      for (let i = 0; i < data.invoices.length; i++) {
-        const invoice = data.invoices[i];
-        if (!invoice || invoice.customerId !== cid || !validISODate(invoice.date)) continue;
+      const bought = SalesDeskCore.evidence(data, cid, _aToday(ctx)).purchases;
+      for (let i = 0; i < bought.length; i++) {
+        const invoice = bought[i];
         if (invoice.date > noOrderVisit.date) {
           laterInvoiceExists = true;
           break;
@@ -678,9 +679,8 @@
     });
 
     var lastPurchase = Object.create(null);   // Family -> latest invoice date with qty > 0
-    var invoices = (typeof data !== 'undefined' && Array.isArray(data.invoices)) ? data.invoices : [];
+    var invoices = typeof data !== 'undefined' ? SalesDeskCore.evidence(data, cid, _aToday(ctx)).purchases : [];
     invoices.forEach(function (inv) {
-      if (!inv || inv.customerId !== cid || typeof inv.date !== 'string' || !isoRe.test(inv.date)) return;
       (Array.isArray(inv.items) ? inv.items : []).forEach(function (it) {
         if (!it || !it.productId || !(it.qty > 0)) return;
         var f = famOf(it.productId);

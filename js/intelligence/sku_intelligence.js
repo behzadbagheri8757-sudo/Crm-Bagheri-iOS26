@@ -283,10 +283,14 @@
     /* v118 (step 8, item 4): only the shared purchase list, read through the context (never the global data) */
     var invoices = purchaseInvoicesFor(customerId, ctx);
     var custInvIds = Object.create(null);
+    var allCustomerInvoices = (ctx && typeof ctx.customerInvoices === 'function') ? (ctx.customerInvoices(customerId) || []) : invoices;
+    for (var ci = 0; ci < allCustomerInvoices.length; ci++) {
+      var linkedInvoice = allCustomerInvoices[ci];
+      if (linkedInvoice && linkedInvoice.id) custInvIds[linkedInvoice.id] = true;
+    }
     for (var i = 0; i < invoices.length; i++) {
       var inv = invoices[i];
       if (!inv) continue;
-      if (inv.id) custInvIds[inv.id] = true;
       var items = inv.items || [];
       // Merge duplicate lines within the same invoice at FAMILY level:
       // one purchase event per invoice per Family (no frequency inflation).
@@ -368,7 +372,11 @@
           price: ret.price || 0,
           invoiceId: pay.invoiceId || null,
           paymentId: pay.id || null,
-          sourceStatus: rStatus
+          sourceStatus: rStatus,
+          // the purchase rows are already net of this return: never subtract it twice
+          netted: rStatus === 'linked' && purchaseEvidenceFor(customerId, ctx).invoices.some(function (e) {
+            return e.invoiceId === pay.invoiceId && e.lines.some(function (l) { return l.productId === String(ret.productId) && l.netQty !== null; });
+          })
         });
       }
     }
@@ -718,7 +726,7 @@
     var returned = 0;
     for (var r = 0; r < pair.returns.length; r++) {
       var ret = pair.returns[r];
-      if (ret.sourceStatus === 'linked' && ids[ret.invoiceId]) returned += ret.qty || 0;
+      if (ret.sourceStatus === 'linked' && !ret.netted && ids[ret.invoiceId]) returned += ret.qty || 0;
     }
     return Math.max(0, gross - returned);
   }
@@ -1185,7 +1193,7 @@
     var keys = Object.keys(map);
     if (!keys.length) return out;
 
-    var custInvs = (typeof customerInvoices === 'function') ? customerInvoices(customerId, ctx) : [];
+    var custInvs = purchaseInvoicesFor(customerId, ctx);
     var totalRev = 0;
     try {
       if (typeof customerTotals === 'function') {
@@ -1327,7 +1335,7 @@
     var map = _aggregatePairMap(customerId, ctx);
     var keys = Object.keys(map);
     if (!keys.length) return out;
-    var custInvs = (typeof customerInvoices === 'function') ? customerInvoices(customerId, ctx) : [];
+    var custInvs = purchaseInvoicesFor(customerId, ctx);
 
     for (var i = 0; i < keys.length; i++) {
       var pair = map[keys[i]];
