@@ -3905,8 +3905,8 @@ function openInvoiceForm(cid, editInv, opts){
               '<span class="inv-picker-title" data-ds-title>انتخاب کالا</span><span class="inv-picker-spacer"></span>' +
             '</div>' +
             '<div class="lp-search-row"><div class="field lp-search"><input id="inv-picker-search" type="search" placeholder="جستجوی کالا..." autocomplete="off"></div></div>' +
-            '<div class="chip-row segmented-control" id="inv-picker-filters">' +
-              chips.map((c,n)=>'<button type="button" class="chip'+(n?'':' active')+'" data-pick-filter="'+c[0]+'">'+c[1]+'</button>').join('') +
+            '<div class="pk-seg" id="inv-picker-filters">' +
+              chips.map((c,n)=>'<button type="button" class="pk-chip'+(n?'':' active')+'" data-pick-filter="'+c[0]+'">'+c[1]+'</button>').join('') +
             '</div>',
           bodyHtml: '<div class="inv-picker-list" id="inv-picker-list"></div>',
           onClose: function(reason){
