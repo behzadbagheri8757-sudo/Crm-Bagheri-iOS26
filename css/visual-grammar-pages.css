@@ -1912,79 +1912,66 @@ html[data-theme="dark"] #main .rp-hero-unit,html[data-theme="dark"] #main .rp-ca
 #main .inv-detail .tx-identity .badge.tone-success{color:var(--hero-ok);}
 #main .inv-detail .tx-identity .badge.tone-warning{color:#ffd060;}
 
-/* Invoice product picker — staged multi-select bottom sheet (RTL). */
-html #inv-picker-layer{position:fixed;inset:0;z-index:10020;display:flex;align-items:flex-end;justify-content:center;direction:rtl;isolation:isolate;}
-html #inv-picker-layer .inv-picker-backdrop{position:absolute;inset:0;background:rgba(12,16,24,.34);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);}
-html #inv-picker-layer .inv-picker-sheet{position:relative;z-index:1;display:flex;flex-direction:column;width:100%;height:52dvh;max-height:calc(100dvh - env(safe-area-inset-top,0px));min-height:300px;background:var(--vg-color-surface,#fff);color:var(--vg-color-text,#171717);border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.16);overflow:hidden;padding-bottom:env(safe-area-inset-bottom,0px);transition:height .24s cubic-bezier(.2,.8,.2,1);}
-html #inv-picker-layer.is-expanded .inv-picker-sheet{height:76dvh;}
-html #inv-picker-layer .inv-picker-grab-zone{height:22px;flex:0 0 22px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;}
-html #inv-picker-layer .inv-picker-grabber{width:38px;height:5px;border:0;border-radius:99px;background:rgba(120,120,128,.42);padding:0;}
-html #inv-picker-layer .inv-picker-head{height:44px;min-height:44px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:0 12px;border:0;background:transparent;text-align:center;}
-html #inv-picker-layer .inv-picker-head strong{font-size:16px;font-weight:650;}
-html #inv-picker-layer .inv-picker-close,html #inv-picker-layer .inv-picker-size{width:36px;height:36px;border:0;border-radius:50%;background:var(--vg-color-surface-soft,#f1f1f5);color:var(--vg-color-text);font-size:24px;line-height:1;display:grid;place-items:center;}
-html #inv-picker-layer .inv-picker-size{font-size:19px;}
-html #inv-picker-layer .inv-picker-search-wrap{height:42px;min-height:42px;margin:6px 14px 8px;padding:0 12px;display:flex;align-items:center;gap:8px;border:1px solid var(--vg-color-border,rgba(60,60,67,.16));border-radius:13px;background:var(--vg-color-bg,#f5f5f7);color:var(--vg-color-text-muted);}
-html #inv-picker-layer .inv-picker-search-wrap input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--vg-color-text);font:inherit;font-size:14px;text-align:right;}
-html #inv-picker-layer .inv-picker-filters{display:flex;gap:7px;overflow-x:auto;flex:0 0 auto;padding:2px 14px 9px;scrollbar-width:none;}
-html #inv-picker-layer .inv-picker-filters button{white-space:nowrap;border:0;border-radius:999px;padding:7px 12px;background:var(--vg-color-surface-soft,#f1f1f5);color:var(--vg-color-text-muted);font:inherit;font-size:12px;}
-html #inv-picker-layer .inv-picker-filters button.is-active{background:rgba(0,112,210,.12);color:var(--vg-color-primary,#0070d2);font-weight:650;}
-html #inv-picker-layer .inv-picker-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 12px 12px;}
-html #inv-picker-layer .inv-picker-item{min-height:66px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 5px;border-bottom:.5px solid var(--vg-color-divider,rgba(60,60,67,.14));cursor:pointer;-webkit-tap-highlight-color:transparent;}
-html #inv-picker-layer .inv-picker-item.is-selected{background:rgba(0,112,210,.045);}
-html #inv-picker-layer .inv-picker-item-main{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1;}
-html #inv-picker-layer .inv-picker-item-name{font-size:15px;font-weight:600;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-html #inv-picker-layer .inv-picker-item-hint{font-size:11px;color:var(--vg-color-text-muted);overflow:hidden;}
-html #inv-picker-layer .inv-picker-item-side{display:flex;align-items:center;gap:9px;flex:0 0 auto;}
-html #inv-picker-layer .inv-picker-stock{font-size:12px;color:var(--vg-color-text-muted);font-variant-numeric:tabular-nums;}
-html #inv-picker-layer .inv-picker-add{font-size:12px;font-weight:600;color:var(--vg-color-primary,#0070d2);padding:6px 10px;border-radius:8px;background:rgba(0,112,210,.09);}
-html #inv-picker-layer .inv-picker-stepper{display:flex;align-items:center;gap:8px;border-radius:10px;padding:3px;background:var(--vg-color-surface-soft,#f1f1f5);font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;}
-html #inv-picker-layer .inv-picker-stepper button{width:29px;height:29px;border:0;border-radius:8px;background:var(--vg-color-surface,#fff);color:var(--vg-color-primary,#0070d2);font-size:19px;line-height:1;}
-html #inv-picker-layer .inv-picker-stepper span{min-width:16px;text-align:center;}
-html #inv-picker-layer .inv-picker-empty{padding:30px 12px;text-align:center;color:var(--vg-color-text-muted);font-size:13px;}
-html #inv-picker-layer .inv-picker-footer{min-height:58px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;border-top:.5px solid var(--vg-color-divider,rgba(60,60,67,.16));background:var(--vg-color-surface);}
-html #inv-picker-layer #inv-picker-count{font-size:12px;color:var(--vg-color-text-muted);}
-html #inv-picker-layer #inv-picker-save{min-width:112px;min-height:40px;padding:0 18px;border:0;border-radius:999px;background:var(--vg-color-primary,#0070d2);color:white;font:inherit;font-size:13px;font-weight:650;}
-html #inv-picker-layer #inv-picker-save:disabled{opacity:.38;}
-html .inv-price-edit-mark{display:inline-flex;align-items:center;justify-content:center;color:var(--vg-color-primary,#0070d2);font-size:13px;line-height:1;margin-inline-start:3px;pointer-events:none;}
-@media(prefers-reduced-motion:reduce){html #inv-picker-layer .inv-picker-sheet{transition:none;}}
+/* ===== انتخابگر کالا: DetentSheet روی شیت فاکتور ===== */
+.ds-root.ds-stacked{z-index:90;}
+.ds-root.ds-stacked.is-shown .ds-scrim{pointer-events:auto;background:rgba(0,0,0,.28);}
+.ds-stacked .ds-close{display:none;}
+.ds-stacked .ds-head{display:block;}
+.ds-stacked .ds-head-main{width:100%;display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0;}
+.ds-stacked .ds-sheet .ds-body,.ds-stacked .ds-sheet[data-detent="compact"] .ds-body{opacity:1;visibility:visible;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
+html .ds-stacked .inv-picker-list{overflow:visible;flex:none;padding:0 12px;direction:rtl;}
+html .ds-stacked .inv-picker-back{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border-radius:50%;justify-self:start;font-size:0;}
+html .ds-stacked .inv-picker-back::before{content:none;}
+html .ds-stacked .inv-picker-list .prod-drop-item{grid-template-columns:minmax(0,1fr) auto 22px;}
+.ds-stacked .prod-drop-item::after{content:"";width:22px;height:22px;box-sizing:border-box;border-radius:50%;border:2px solid var(--vg-color-divider);}
+.ds-stacked .prod-drop-item.is-selected::after{border:7px solid var(--vg-color-primary);}
+html .ds-stacked .prod-drop-item.is-selected .prod-drop-name{color:var(--vg-color-primary);}
+html{touch-action:pan-x pan-y;}
+input,select,textarea{font-size:max(16px,1em)!important;}
+.inv-sheet-v2 .inv-price-box{display:flex;align-items:center;gap:6px;border:1px solid var(--vg-color-divider);border-radius:12px;padding:0 10px;min-height:40px;}
+.inv-price-pen{flex:none;color:var(--vg-color-primary);}
+html .inv-sheet-v2 .inv-qty-step{width:36px;height:36px;border-radius:999px;}
 
-
-/* BAGHERI v190.2 UI.3 — invoice product picker hosted by the shared DetentSheet engine. */
-html #detentRoot.ds-invoice-picker{z-index:10050;direction:rtl;}
-html #detentRoot.ds-invoice-picker .ds-sheet{height:84dvh;max-height:calc(100dvh - env(safe-area-inset-top,0px));}
-html #detentRoot.ds-invoice-picker .ds-head{min-height:54px;padding-inline:14px;}
-html #detentRoot.ds-invoice-picker .ds-head-main{display:flex;align-items:center;justify-content:center;}
-html #detentRoot.ds-invoice-picker .ds-title{margin:0;font-size:17px;font-weight:650;line-height:1.35;color:var(--vg-color-text);}
-html #detentRoot.ds-invoice-picker .ds-size{position:relative!important;display:grid!important;place-items:center!important;inset:auto!important;width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;margin:0!important;padding:0!important;overflow:visible!important;clip:auto!important;clip-path:none!important;border-radius:50%;background:var(--vg-color-surface-soft,rgba(118,118,128,.12));color:var(--vg-color-text);}
-html #detentRoot.ds-invoice-picker .ds-size::before{content:"";width:9px;height:9px;border-top:2px solid currentColor;border-left:2px solid currentColor;transform:translateY(2px) rotate(45deg);transition:transform .2s ease;}
-html #detentRoot.ds-invoice-picker .ds-size[aria-expanded="true"]::before{transform:translateY(-2px) rotate(225deg);}
-html #detentRoot.ds-invoice-picker .ds-size{font-size:0!important;}
-html #detentRoot.ds-invoice-picker .ds-close{width:40px;height:40px;min-width:40px;min-height:40px;}
-html #detentRoot.ds-invoice-picker .ds-actions{grid-template-columns:1fr;padding:8px 16px max(8px,env(safe-area-inset-bottom));}
-html #detentRoot.ds-invoice-picker .ds-act{min-height:46px;border-radius:14px;font-size:15px;font-weight:650;}
-html #detentRoot.ds-invoice-picker .ds-act:disabled{opacity:.38;}
-html #detentRoot.ds-invoice-picker .inv-picker-content{display:flex;flex-direction:column;min-height:100%;gap:0;padding:0 12px 12px;}
-html #detentRoot.ds-invoice-picker .inv-picker-search-wrap{height:44px;min-height:44px;margin:2px 2px 9px;padding:0 12px;display:flex;align-items:center;gap:9px;border:1px solid var(--vg-color-divider);border-radius:13px;background:var(--vg-color-bg);color:var(--vg-color-text-muted);}
-html #detentRoot.ds-invoice-picker .inv-picker-search-wrap input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--vg-color-text);font:inherit;font-size:15px;text-align:right;}
-html #detentRoot.ds-invoice-picker .inv-picker-filters{display:flex;gap:7px;overflow-x:auto;flex:0 0 auto;padding:1px 2px 10px;scrollbar-width:none;}
-html #detentRoot.ds-invoice-picker .inv-picker-filters button{white-space:nowrap;min-height:34px;border:0;border-radius:999px;padding:0 13px;background:var(--vg-color-surface-soft,rgba(118,118,128,.12));color:var(--vg-color-text-secondary);font:inherit;font-size:12px;}
-html #detentRoot.ds-invoice-picker .inv-picker-filters button.is-active{background:rgba(0,112,210,.13);color:var(--vg-color-primary);font-weight:650;}
-html #detentRoot.ds-invoice-picker .inv-picker-list{flex:1 1 auto;min-height:120px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:14px;}
-html #detentRoot.ds-invoice-picker .inv-picker-item{min-height:66px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border-bottom:.5px solid var(--vg-color-divider);cursor:pointer;-webkit-tap-highlight-color:transparent;}
-html #detentRoot.ds-invoice-picker .inv-picker-item.is-selected{background:rgba(0,112,210,.055);}
-html #detentRoot.ds-invoice-picker .inv-picker-item-main{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1;}
-html #detentRoot.ds-invoice-picker .inv-picker-item-name{font-size:15px;font-weight:600;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-html #detentRoot.ds-invoice-picker .inv-picker-item-hint{font-size:11px;color:var(--vg-color-text-muted);overflow:hidden;}
-html #detentRoot.ds-invoice-picker .inv-picker-item-side{display:flex;align-items:center;gap:9px;flex:0 0 auto;}
-html #detentRoot.ds-invoice-picker .inv-picker-stock{font-size:12px;color:var(--vg-color-text-muted);font-variant-numeric:tabular-nums;}
-html #detentRoot.ds-invoice-picker .inv-picker-add{font-size:13px;font-weight:600;color:var(--vg-color-primary);padding:5px 10px;border-radius:999px;background:rgba(0,112,210,.10);}
-html #detentRoot.ds-invoice-picker .inv-picker-stepper{display:flex;align-items:center;gap:0;height:36px;border-radius:999px;padding:0 3px;background:rgba(118,118,128,.12);font-size:14px;font-weight:650;font-variant-numeric:tabular-nums;}
-html #detentRoot.ds-invoice-picker .inv-picker-stepper button{display:grid;place-items:center;width:34px;height:34px;min-width:34px;border:0;border-radius:50%;background:transparent;color:var(--vg-color-primary);padding:0;}
-html #detentRoot.ds-invoice-picker .inv-picker-stepper button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
-html #detentRoot.ds-invoice-picker .inv-picker-stepper span{min-width:25px;text-align:center;}
-html #detentRoot.ds-invoice-picker .inv-picker-empty{padding:30px 12px;text-align:center;color:var(--vg-color-text-muted);font-size:13px;}
-html #detentRoot.ds-invoice-picker .inv-picker-count{padding:9px 4px 2px;color:var(--vg-color-text-muted);font-size:12px;}
-@media(prefers-reduced-motion:reduce){html #detentRoot.ds-invoice-picker .ds-size::before{transition:none;}}
-
-html .inv-sheet-v2 .inv-qty-stepper .inv-qty-step{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;min-width:36px;border:0;border-radius:50%;background:transparent;color:var(--vg-color-primary);padding:0;}
-html .inv-sheet-v2 .inv-qty-stepper .inv-qty-step svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+/* ---- ظاهر Zoho: انتخابگر ---- */
+html .ds-stacked .inv-picker-head{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;background:transparent;border:0;padding:0 14px;direction:rtl;}
+.ds-stacked .inv-picker-title{text-align:center;}
+.ds-stacked .lp-search input{border-radius:999px;min-height:42px;}
+.ds-stacked .ds-sheet[data-detent="compact"] #inv-picker-filters{display:none;}
+html .ds-stacked .inv-picker-list .prod-drop-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 4px;background:transparent;border-radius:0;border-bottom:1px solid var(--vg-color-divider);}
+.ds-stacked .prod-drop-item::after{display:none;}
+.ds-stacked .pk-side{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none;}
+.ds-stacked .pk-price{font-size:14px;font-weight:600;}
+.ds-stacked .is-selected .pk-price{color:var(--vg-color-primary);}
+.ds-stacked .pk-add{background:var(--vg-color-primary-soft);color:var(--vg-color-primary);font-weight:600;font-size:14px;border-radius:10px;padding:7px 18px;}
+.ds-stacked .pk-stepper{display:flex;align-items:center;gap:6px;direction:rtl;border:1px solid var(--vg-color-divider);border-radius:14px;padding:3px;}
+.ds-stacked .pk-stepper b{min-width:28px;text-align:center;}
+.ds-stacked .pk-step{width:36px;height:32px;border:0;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(118,118,128,.14);color:var(--vg-color-text);}
+.ds-root.ds-stacked .ds-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--vg-color-surface);}
+.ds-root.ds-stacked .ds-actions .ds-act{flex:none;min-width:110px;border-radius:999px;}
+#pk-count{font-size:14px;font-weight:600;}
+/* ---- ظاهر Zoho: ردیف‌های فاکتور (همیشه یک شکل) ---- */
+html #modalRoot .inv-sheet-v2 .inv-line .inv-line-collapsed{display:none!important;}
+html #modalRoot .inv-sheet-v2 .inv-line .inv-line-view-active{display:block!important;}
+html #modalRoot .inv-sheet-v2 .inv-line.inv-line-empty:not(:only-child){display:none;}
+html #modalRoot .inv-sheet-v2 .inv-line-field-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+html #modalRoot .inv-sheet-v2 .inv-line-qtyrate{display:flex;justify-content:space-between;align-items:center;gap:10px;}
+html #modalRoot .inv-sheet-v2 .inv-line-qtyrate .inv-line-field:first-child{order:2;flex:none;}
+html #modalRoot .inv-sheet-v2 .inv-line-qtyrate .inv-line-field:last-child{flex:0 1 180px;}
+html .ds-stacked .ds-head{display:block;padding:0 14px 6px;}
+html .ds-stacked .ds-head-main{background:transparent;box-shadow:none;border:0;padding:0;border-radius:0;}
+html .ds-stacked .ds-head-tools{display:none;}
+html .ds-stacked .ds-handle-zone{height:24px;}
+html .ds-stacked .inv-picker-head{min-height:44px;padding:0;}
+html .ds-stacked .inv-picker-title,html .ds-stacked .inv-picker-back{color:var(--vg-color-text);}
+html .ds-stacked .inv-picker-back svg{display:block;flex:none;}
+html .ds-root.ds-stacked .ds-actions{bottom:0;left:var(--ds-side);right:var(--ds-side);padding:8px 16px calc(8px + env(safe-area-inset-bottom,0px));}
+html .ds-root.ds-stacked .ds-sheet{bottom:0;}
+html #modalRoot .inv-sheet-v2 .inv-line-qtyrate .inv-line-field:last-child{flex:0 0 180px;}
+html #modalRoot .inv-sheet-v2 .inv-price-box{width:100%;box-sizing:border-box;}
+html #modalRoot .inv-sheet-v2 .inv-price-box .row-price{display:block;flex:1 1 auto;width:100%;min-width:90px;}
+html .ds-stacked .prod-drop-item .prod-drop-main{display:flex;flex-direction:column;align-items:flex-start;gap:4px;flex:1;min-width:0;text-align:right;}
+html #modalRoot .inv-sheet-v2 .inv-line-qtyrate .inv-line-field:first-child{flex:0 0 124px;min-width:0;}
+html #modalRoot .inv-sheet-v2 .inv-line-qtyrate .inv-line-field:last-child{flex:0 1 180px;min-width:0;}
+html #modalRoot .inv-sheet-v2 .inv-line-qtyrate .inv-qty-stepper{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;gap:2px;width:124px;box-sizing:border-box;padding:2px;margin:0;direction:rtl;border:1px solid var(--vg-color-divider);border-radius:14px;background:var(--vg-color-surface);}
+html #modalRoot .inv-sheet-v2 .inv-qty-stepper .row-qty{width:100%;min-width:0;padding:0;border:0;text-align:center;}
+html #modalRoot .inv-sheet-v2 .inv-qty-stepper .inv-qty-step{width:36px;height:36px;min-width:0;padding:0;border:0;border-radius:10px;background:rgba(118,118,128,.14);}
