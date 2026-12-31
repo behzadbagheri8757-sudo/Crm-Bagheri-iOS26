@@ -2009,3 +2009,36 @@ html #modalRoot .inv-sheet-v2 .inv-line-intel,html #modalRoot .inv-sheet-v2 .inv
 html #modalRoot .inv-sheet-v2 .inv-items-card>#add-row{justify-content:flex-start;gap:8px;min-height:44px;padding:8px 14px;background:transparent!important;color:var(--vg-color-text);font-size:14px;font-weight:600;border-top:0.5px solid var(--vg-color-divider)!important;}
 html #modalRoot .inv-sheet-v2 #add-row .inv-add-line-icon{width:20px;height:20px;background:var(--vg-color-primary);color:#fff;}
 html #modalRoot .inv-sheet-v2 .inv-line .inv-line-view-active .inv-line-main{padding:0!important;min-height:30px;}
+
+/* ===== detent.4 (فقط انتخابگر قوی‌تر) ===== */
+html #modalRoot .inv-sheet-v2 .inv-line-unitprice-text{font-size:12px;color:var(--vg-color-text-secondary);}
+html #modalRoot .inv-sheet-v2 .inv-line.is-active .inv-line-unitprice-text{display:none;}
+html #modalRoot .inv-sheet-v2 .inv-line:not(.is-active) .inv-price-box{display:none;}
+html #modalRoot .inv-sheet-v2 .inv-line-qtyrate .inv-line-field:last-child{display:flex;justify-content:flex-end;margin-inline-start:auto;}
+html #modalRoot .inv-sheet-v2 .inv-line-sub{align-items:center;gap:var(--vg-space-2,8px);}
+html #modalRoot .inv-sheet-v2 .inv-line-qtyrate{flex:1 1 auto;min-width:0;}
+html #modalRoot .inv-sheet-v2 button.inv-line-more-toggle{flex:none;display:flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:32px;padding:0;border:0;background:transparent;box-shadow:none;color:var(--vg-color-text-secondary);opacity:.6;}
+html #modalRoot .inv-sheet-v2 button.inv-line-more-toggle[hidden]{display:none;}
+html #modalRoot .inv-sheet-v2 .is-more-open button.inv-line-more-toggle svg{transform:rotate(180deg);}
+/* بسته: فقط هشدار «زیر قیمت خرید» می‌ماند */
+html #modalRoot .inv-sheet-v2 .inv-line:not(.is-more-open) .inv-line-intel,
+html #modalRoot .inv-sheet-v2 .inv-line:not(.is-more-open) .inv-line-market-details{display:none;}
+html #modalRoot .inv-sheet-v2 .inv-line:not(.is-more-open) .inv-line-avg-cost:not(.is-below){height:0;margin:0;overflow:hidden;visibility:hidden;}
+html #modalRoot .inv-sheet-v2 .inv-line:not(.is-active) button.inv-line-del{color:var(--vg-color-text-secondary);opacity:.4;}
+/* انتخابگر */
+html .ds-stacked .inv-picker-list .prod-drop-item{padding-block:6px;}
+.ds-stacked .pk-stockline{display:flex;align-items:center;gap:6px;}
+.ds-stacked .pk-stock{font-size:14px;font-weight:600;color:var(--vg-color-text);}
+.ds-stacked .pk-stock.tone-warn{color:var(--vg-color-warning,#8a5a00);}
+.ds-stacked .is-selected .pk-stock{color:var(--vg-color-primary);}
+.ds-stacked .pk-flag{font-size:11px;padding:1px 6px;border-radius:6px;background:rgba(118,118,128,.12);color:var(--vg-color-text-secondary);}
+.ds-stacked .pk-flag.is-warn{color:var(--vg-color-warning,#8a5a00);}
+.ds-stacked .prod-drop-meta{font-size:11.5px;color:var(--vg-color-text-secondary);}
+html .ds-stacked .is-selected .prod-drop-name{font-weight:600;}
+html .ds-root.ds-stacked #pk-count{font-size:13px;font-weight:400;color:var(--vg-color-text-secondary);}
+html #detentRoot .inv-picker-head button.inv-picker-back{box-shadow:none;background:transparent;border:1px solid var(--vg-color-divider);}
+/* کارت مشتری */
+html #modalRoot .inv-sheet-v2 .inv-customer-name-row{padding-block:10px;min-height:0;}
+html #modalRoot .inv-sheet-v2 .inv-cust-text{display:flex;flex-direction:column;align-items:flex-start;min-width:0;}
+html #modalRoot .inv-sheet-v2 .inv-customer-selected-name{font-weight:600;}
+html #modalRoot .inv-sheet-v2 a.inv-cust-phone{position:relative;z-index:2;display:inline-block;min-height:24px;font-size:12.5px;color:var(--vg-color-text-secondary);font-variant-numeric:tabular-nums;}
