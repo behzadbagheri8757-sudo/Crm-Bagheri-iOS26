@@ -929,12 +929,11 @@ function formCustomerSectionHtml(cid, formType){
     return `<section class="form-customer-picker inv-customer-picker" data-form-customer="invoice">
       <div class="inv-customer-card${customer?' is-selected':''}">
         <div class="inv-customer-name-row">
-          <span class="inv-customer-selected-name inv-customer-name">${customer?esc(customer.name||'—'):'انتخاب مشتری…'}</span>
+          <span class="inv-cust-text"><span class="inv-customer-selected-name inv-customer-name">${customer?esc(customer.name||'—'):'انتخاب مشتری…'}</span>${phone ? `<a class="inv-customer-phone inv-cust-phone" href="tel:${esc(phoneHref)}" dir="ltr">${esc(phone)}</a>` : ''}</span>
           <span class="inv-customer-change-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m15 18-6-6 6-6"/></svg></span>
           <select id="form-customer-select" class="inv-customer-native-select" aria-label="${customer?'تغییر مشتری':'انتخاب مشتری'}"><option value="">انتخاب مشتری…</option>${formCustomerOptionsHtml(cid)}</select>
         </div>
-        ${phone ? `<div class="inv-customer-phone-row"><a class="inv-customer-phone" href="tel:${esc(phoneHref)}" dir="ltr">${esc(phone)}</a></div>` : ''}
-      </div>
+              </div>
     </section>`;
   }
   const metaText = customer ? esc([customer.ownerName,customer.phone,customer.region].filter(Boolean).join(' · ')) : '';
@@ -3100,6 +3099,10 @@ function openInvoiceForm(cid, editInv, opts){
     if(headAmount) headAmount.textContent = `${toman((r.qty||0)*(r.price||0))} ت`;
     const line = document.querySelector(`.inv-line[data-row="${idx}"]`);
     if(!line) return;
+    const unit = line.querySelector('.inv-line-unitprice-text');
+    if(unit) unit.textContent = `${enToFaDigits(fmtQtyDisplay(r.qty||0))} × ${toman(r.price||0)} ت`;
+    const more = line.querySelector('.inv-line-more-toggle');
+    if(more) more.hidden = !prod;
 
     if(prod && line.classList.contains('inv-line-empty')) line.classList.remove('inv-line-empty');
 
@@ -3263,17 +3266,19 @@ function openInvoiceForm(cid, editInv, opts){
             </div>
             <div class="inv-line-field">
               <span class="inv-line-field-label">قیمت واحد</span>
-              <span class="inv-price-box"><svg class="inv-price-pen" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1L20 7l-3-3L5 16z"/></svg><input type="text" inputmode="decimal" data-row="${idx}" class="row-price inv-mini-input inv-mini-input-price" aria-label="قیمت واحد" value="${esc(String(priceDisp))}"><span class="inv-line-unit">ت</span></span>
+              <span class="inv-line-unitprice-text">${enToFaDigits(fmtQtyDisplay(r.qty||0))} × ${toman(r.price||0)} ت</span><span class="inv-price-box"><svg class="inv-price-pen" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1L20 7l-3-3L5 16z"/></svg><input type="text" inputmode="decimal" data-row="${idx}" class="row-price inv-mini-input inv-mini-input-price" aria-label="قیمت واحد" value="${esc(String(priceDisp))}"><span class="inv-line-unit">ت</span></span>
             </div>
           </div>
-        </div>
-        <div class="inv-line-avg-cost${prod && (r.price||0) < rowFifo?' is-below':''}" data-row="${idx}" style="display:${prod?'block':'none'}">${prod?`میانگین خرید: ${toman(rowFifo)} ت`:''}</div>
+        <button type="button" class="inv-line-more-toggle" data-row="${idx}" aria-expanded="false" aria-label="اطلاعات بیشتر"${prod?'':' hidden'}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
+        
+          <div class="inv-line-more">
+          <div class="inv-line-avg-cost${prod && (r.price||0) < rowFifo?' is-below':''}" data-row="${idx}" style="display:${prod?'block':'none'}">${prod?`میانگین خرید: ${toman(rowFifo)} ت`:''}</div>
         <div class="inv-line-intel" data-row="${idx}"${rowIntelText?'':' hidden'}>${esc(rowIntelText)}</div>
         <details class="inv-line-market-details" data-row="${idx}" ${prod?'':'hidden'}>
           <summary>اطلاعات بازار</summary>
           <div class="inv-line-market-row"><span>آخرین فروش کلی</span><strong data-market="last-any">${rowLastAny?`${toman(rowLastAny.price)} ت — ${faDate(rowLastAny.date)}`:'ثبت نشده'}</strong></div>
           <div class="inv-line-market-row"><span>آخرین فروش به این مشتری</span><strong data-market="last-customer">${rowLastCustomer?`${toman(rowLastCustomer.price)} ت — ${faDate(rowLastCustomer.date)}`:'ثبت نشده'}</strong></div>
-        </details>`;
+        </details></div>`;
       const isRowActive = idx === activeRowIndex;
       return `
       <div class="inv-line${prod?'':' inv-line-empty'}${isRowActive?' is-active':''}" data-row="${idx}">
@@ -3692,8 +3697,17 @@ function openInvoiceForm(cid, editInv, opts){
     document.querySelectorAll('.inv-line').forEach(line=>{
       line.addEventListener('click', e=>{
         const idx = parseInt(line.getAttribute('data-row'), 10);
-        if(isNaN(idx) || idx !== activeRowIndex) return;
-        if(!rows[idx] || !rows[idx].productId) return;
+        if(isNaN(idx) || !rows[idx] || !rows[idx].productId) return;
+        if(e.target.closest('.inv-line-more-toggle')){
+          const open = !line.classList.contains('is-more-open');
+          setActiveRow(line.getAttribute('data-row'));
+          setMore(line, open);
+          return;
+        }
+        if(idx !== activeRowIndex){
+          if(!e.target.closest('.row-product-search, .prod-drop, .inv-qty-stepper, .inv-line-del, input, button, a, label, select, textarea')) setActiveRow(idx);
+          return;
+        }
         if(e.target.closest('.inv-line-collapsed, .row-product-search, .prod-drop, .inv-line-qtyrate, .inv-line-del, .inv-line-market-details, input, button, a, label, select, textarea')) return;
         if(document._invPickerTapPending){ document._invPickerTapPending = false; return; }
         if(prodDropOpenRow !== null) closeAllProductDrops();
@@ -3701,6 +3715,7 @@ function openInvoiceForm(cid, editInv, opts){
         if(focused && focused !== document.body && typeof focused.blur === 'function') focused.blur();
         activeRowIndex = null;
         line.classList.remove('is-active');
+        setMore(line, false);
       });
     });
     document.querySelectorAll('.row-qty').forEach(el=>el.addEventListener('blur', e=>{
@@ -3753,7 +3768,15 @@ function openInvoiceForm(cid, editInv, opts){
     // renderSheet(), no outerHTML/innerHTML morph. Rows with no collapsed
     // view yet (still empty, awaiting a product) are left alone here — they
     // are not part of the collapse/expand toggle at all (see itemsHtml()).
-    function setActiveRow(idx){
+    function setMore(line, open){
+    line.classList.toggle('is-more-open', open);
+    const btn = line.querySelector('.inv-line-more-toggle');
+    if(btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  function closeMoreExcept(keep){
+    document.querySelectorAll('.inv-line.is-more-open').forEach(el=>{ if(el !== keep) setMore(el, false); });
+  }
+  function setActiveRow(idx){
       idx = parseInt(idx, 10);
       if(isNaN(idx) || idx < 0 || idx >= rows.length) return;
       // No early return when idx === activeRowIndex: DOM classes are re-applied below,
@@ -3780,7 +3803,8 @@ function openInvoiceForm(cid, editInv, opts){
         else if(rowIdx !== idx && (!rows[rowIdx] || !rows[rowIdx].productId)) el.classList.remove('is-active');
       });
       const newActiveEl = document.querySelector(`.inv-line[data-row="${idx}"]`);
-      if(newActiveEl) newActiveEl.classList.add('is-active');
+    if(newActiveEl) newActiveEl.classList.add('is-active');
+    closeMoreExcept(newActiveEl);
     }
 
     // Product picker: a pushed layer INSIDE the invoice sheet (not a route, so the form
@@ -3828,11 +3852,15 @@ function openInvoiceForm(cid, editInv, opts){
         const step = (d,path,label)=>'<button type="button" class="pk-step" data-pick-step="'+d+'" aria-label="'+label+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="'+path+'"/></svg></button>';
         const ctl = !pickerAdd ? '' : i < 0 ? '<span class="pk-add">افزودن</span>'
           : '<span class="pk-stepper">'+step(1,'M12 5v14M5 12h14','افزایش')+'<b>'+enToFaDigits(fmtQtyDisplay(rows[i].qty||0))+'</b>'+step(-1,'M5 12h14','کاهش')+'</span>';
+        const short = t => t.replace('موجودی فعلی را از ما دارد','بار ما را دارد').replace('بار قبل گفت هنوز موجودی دارد','هنوز موجودی دارد')
+          .replace('بار قبل گفت بعداً تصمیم می‌گیرد','تصمیم: بعداً').replace('بار قبل رد کرد','رد کرده').replace(' روز پیش',' روز');
+        const meta = hl.filter(h=>h.tone==='muted'), flags = hl.filter(h=>h.tone!=='muted');
         return '<div class="prod-drop-item" data-pid="'+esc(p.id)+'" role="button" tabindex="0">' +
           '<span class="prod-drop-main"><span class="prod-drop-name">'+esc(p.name)+'</span>' +
-            '<span class="prod-drop-stock">موجودی '+enToFaDigits(fmtQtyDisplay(p.stockQty||0))+'</span>' +
-            (hl.length ? '<span class="prod-drop-hint">'+window.BagheriPresent.hintHtml(hl)+'</span>' : '') + '</span>' +
-          '<span class="pk-side"><span class="pk-price">'+toman((i<0 ? (p.retail||p.sell) : rows[i].price)||0)+' ت</span>'+ctl+'</span></div>';
+            meta.map(h=>'<span class="prod-drop-meta">'+esc(h.t)+'</span>').join('') + '</span>' +
+          '<span class="pk-side"><span class="pk-stockline">' +
+            flags.map(h=>'<span class="pk-flag is-'+esc(h.tone)+'">'+esc(short(h.t))+'</span>').join('') +
+            '<span class="pk-stock'+(flags.some(h=>h.tone==='warn')?' tone-warn':'')+'">موجودی '+enToFaDigits(fmtQtyDisplay(p.stockQty||0))+'</span></span>'+ctl+'</span></div>';
       }
       function closeProductPicker(){
         if(pickerRow === null) return;
@@ -3901,7 +3929,7 @@ function openInvoiceForm(cid, editInv, opts){
           onAction: ()=>DetentSheet.close('button'),
           headerHtml:
             '<div class="inv-picker-head">' +
-              '<button type="button" class="inv-picker-back" id="inv-picker-back" aria-label="بازگشت"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg></button>' +
+              '<button type="button" class="inv-picker-back" id="inv-picker-back" aria-label="بازگشت"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>' +
               '<span class="inv-picker-title" data-ds-title>انتخاب کالا</span><span class="inv-picker-spacer"></span>' +
             '</div>' +
             '<div class="lp-search-row"><div class="field lp-search"><input id="inv-picker-search" type="search" placeholder="جستجوی کالا..." autocomplete="off"></div></div>' +
@@ -3913,7 +3941,10 @@ function openInvoiceForm(cid, editInv, opts){
             pickerRow = null; prodDropOpenRow = null;
             if(!pickerChanged || reason==='layer' || reason==='route' || !document.querySelector('.inv-sheet-v2')) return;
             pickerChanged = false;
+            const scroller = ()=>['.inv-body','.sheet.inv-sheet-host'].map(q=>document.querySelector(q));
+            const tops = scroller().map(el=>el ? el.scrollTop : 0);
             renderSheet();
+            scroller().forEach((el,n)=>{ if(el) el.scrollTop = tops[n]; });
             const body = document.querySelector('.inv-body');
             if(body) body.dispatchEvent(new Event('input', {bubbles:true}));
           }
